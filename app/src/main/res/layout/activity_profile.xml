@@ -134,6 +134,7 @@
                 android:textSize="18sp"
                 android:textStyle="bold" />
             <TextView
+                android:id="@+id/tvProfileStatsNote"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
@@ -147,6 +148,7 @@
                 android:orientation="horizontal"
                 android:weightSum="3">
                 <TextView
+                    android:id="@+id/tvProfileStreak"
                     android:layout_width="0dp"
                     android:layout_height="88dp"
                     android:layout_marginEnd="5dp"
@@ -157,6 +159,7 @@
                     android:textStyle="bold"
                     android:background="@drawable/bg_profile_card" />
                 <TextView
+                    android:id="@+id/tvProfileWords"
                     android:layout_width="0dp"
                     android:layout_height="88dp"
                     android:layout_marginHorizontal="5dp"
@@ -167,6 +170,7 @@
                     android:textStyle="bold"
                     android:background="@drawable/bg_profile_card" />
                 <TextView
+                    android:id="@+id/tvProfileProgress"
                     android:layout_width="0dp"
                     android:layout_height="88dp"
                     android:layout_marginStart="5dp"

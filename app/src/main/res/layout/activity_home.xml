@@ -125,6 +125,7 @@
                             android:textSize="12sp" />
                     </LinearLayout>
                     <TextView
+                        android:id="@+id/tvWeeklyProgressPercent"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="0%"
@@ -133,6 +134,7 @@
                         android:textStyle="bold" />
                 </LinearLayout>
                 <ProgressBar
+                    android:id="@+id/pbWeeklyProgress"
                     style="?android:attr/progressBarStyleHorizontal"
                     android:layout_width="match_parent"
                     android:layout_height="8dp"
@@ -146,6 +148,7 @@
                     android:layout_marginTop="14dp"
                     android:orientation="horizontal">
                     <TextView
+                        android:id="@+id/tvWeeklySessions"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
@@ -153,6 +156,7 @@
                         android:textColor="#656B75"
                         android:textSize="12sp" />
                     <TextView
+                        android:id="@+id/tvWeeklyWords"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="0 từ vựng đã học"

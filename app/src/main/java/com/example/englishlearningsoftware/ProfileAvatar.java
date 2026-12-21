@@ -16,12 +16,17 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
+
+import org.json.JSONObject;
 
 public final class ProfileAvatar {
     private static final int MAX_EDGE = 384;
@@ -38,9 +43,23 @@ public final class ProfileAvatar {
         photo.setImageDrawable(null);
         photo.setVisibility(View.GONE);
         Uri uri = ProfileStore.getAvatarUri(activity, intent);
-        read(activity, uri, photo, bitmap -> {
-            if (bitmap != null) show(photo, initials, bitmap);
-        });
+        String cloudUrl = ProfileStore.getAvatarUrl(activity, intent);
+        boolean isPreview = intent.getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false);
+        if (uri != null) {
+            read(activity, uri, photo, bitmap -> {
+                if (bitmap != null) {
+                    show(photo, initials, bitmap);
+                } else if (!isPreview && cloudUrl.startsWith("https://")) {
+                    readRemote(activity, cloudUrl, photo, remoteBitmap -> {
+                        if (remoteBitmap != null) show(photo, initials, remoteBitmap);
+                    });
+                }
+            });
+        } else if (!isPreview && cloudUrl.startsWith("https://")) {
+            readRemote(activity, cloudUrl, photo, remoteBitmap -> {
+                if (remoteBitmap != null) show(photo, initials, remoteBitmap);
+            });
+        }
     }
 
     public static void select(AppCompatActivity activity, Intent intent, Uri uri,
@@ -67,6 +86,7 @@ public final class ProfileAvatar {
             }
             ProfileStore.setAvatarUri(activity, intent, uri);
             show(photo, initials, bitmap);
+            uploadAvatarIfSignedIn(activity, intent, bitmap);
             onFinished.run();
         });
     }
@@ -80,6 +100,76 @@ public final class ProfileAvatar {
     private static void showError(AppCompatActivity activity) {
         Toast.makeText(activity, "Không đọc được ảnh. Vui lòng chọn ảnh khác.",
                 Toast.LENGTH_SHORT).show();
+    }
+
+    private static void uploadAvatarIfSignedIn(AppCompatActivity activity, Intent intent, Bitmap bitmap) {
+        if (intent.getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false)
+                || !SessionStore.isSignedIn(activity)) {
+            return;
+        }
+        String idToken = SessionStore.getIdToken(activity);
+        IMAGES.execute(() -> {
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 85, baos)) {
+                return;
+            }
+            byte[] jpegBytes = baos.toByteArray();
+            CloudApi api = new CloudApi();
+            api.requestAvatarUploadUrl(idToken, "image/jpeg", new CloudApi.JsonCallback() {
+                @Override
+                public void onSuccess(JSONObject body) {
+                    String uploadUrl = body.optString("uploadUrl", "");
+                    if (uploadUrl.isEmpty()) return;
+                    api.uploadToPresignedUrl(uploadUrl, "image/jpeg", jpegBytes, new CloudApi.SimpleCallback() {
+                        @Override
+                        public void onSuccess() {
+                            activity.runOnUiThread(() -> {
+                                if (!activity.isDestroyed()) {
+                                    Toast.makeText(activity, "Đã đồng bộ ảnh đại diện lên S3.",
+                                            Toast.LENGTH_SHORT).show();
+                                }
+                            });
+                        }
+
+                        @Override
+                        public void onError(int code, String message) {
+                        }
+                    });
+                }
+
+                @Override
+                public void onError(int code, String message) {
+                }
+            });
+        });
+    }
+
+    private static void readRemote(AppCompatActivity activity, String urlString, ImageView photo,
+                                   Consumer<Bitmap> result) {
+        Object request = new Object();
+        photo.setTag(request);
+        IMAGES.execute(() -> {
+            Bitmap decoded = null;
+            HttpURLConnection conn = null;
+            try {
+                conn = (HttpURLConnection) new URL(urlString).openConnection();
+                conn.setConnectTimeout(10_000);
+                conn.setReadTimeout(10_000);
+                if (conn.getResponseCode() == HttpURLConnection.HTTP_OK) {
+                    try (InputStream stream = conn.getInputStream()) {
+                        decoded = BitmapFactory.decodeStream(stream);
+                    }
+                }
+            } catch (IOException | RuntimeException | OutOfMemoryError ignored) {
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+            Bitmap finalBitmap = decoded;
+            activity.runOnUiThread(() -> {
+                if (activity.isDestroyed() || photo.getTag() != request) return;
+                result.accept(finalBitmap);
+            });
+        });
     }
 
     private static void read(AppCompatActivity activity, Uri uri, ImageView photo,

@@ -13,6 +13,8 @@ import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import org.json.JSONObject;
+
 public class ProfileActivity extends AppCompatActivity {
     private TextView nameView;
     private TextView avatarView;
@@ -75,5 +77,51 @@ public class ProfileActivity extends AppCompatActivity {
         goalView.setText(ProfileStore.getGoal(this, getIntent()));
         minutesView.setText(getString(R.string.profile_minutes_format,
                 ProfileStore.getMinutes(this, getIntent())));
+
+        boolean isPreview = getIntent().getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false);
+        if (!isPreview && SessionStore.isSignedIn(this)) {
+            refreshFromCloud();
+        }
+    }
+
+    private void refreshFromCloud() {
+        new CloudApi().getMe(SessionStore.getIdToken(this), new CloudApi.JsonCallback() {
+            @Override
+            public void onSuccess(JSONObject body) {
+                runOnUiThread(() -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    String displayName = body.optString("displayName", "").trim();
+                    String goal = body.optString("learningGoal", getString(R.string.profile_goal));
+                    int minutes = body.optInt("dailyMinutes", 20);
+                    String avatarUrl = body.optString("avatarUrl", "");
+                    if (!displayName.isEmpty()) {
+                        ProfileStore.save(ProfileActivity.this, getIntent(), displayName, goal, minutes);
+                        nameView.setText(displayName);
+                        goalView.setText(goal);
+                        minutesView.setText(getString(R.string.profile_minutes_format, minutes));
+                    }
+                    if (!avatarUrl.isEmpty()) {
+                        ProfileStore.setAvatarUrl(ProfileActivity.this, getIntent(), avatarUrl);
+                        if (!avatarSelectionPending) {
+                            ProfileAvatar.bind(ProfileActivity.this, getIntent(), avatarPhoto, avatarView);
+                        }
+                    }
+                    JSONObject stats = body.optJSONObject("stats");
+                    if (stats != null) {
+                        int streak = stats.optInt("dayStreak", 0);
+                        int words = stats.optInt("wordsLearned", 0);
+                        int progress = stats.optInt("weeklyProgress", 0);
+                        ((TextView) findViewById(R.id.tvProfileStreak)).setText(streak + "\nDay streak");
+                        ((TextView) findViewById(R.id.tvProfileWords)).setText(words + "\nWords learned");
+                        ((TextView) findViewById(R.id.tvProfileProgress)).setText(progress + "%\nProgress");
+                        ((TextView) findViewById(R.id.tvProfileStatsNote)).setText("Đồng bộ trực tiếp từ AWS Cloud");
+                    }
+                });
+            }
+
+            @Override
+            public void onError(int code, String message) {
+            }
+        });
     }
 }

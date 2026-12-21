@@ -14,3 +14,14 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Terraform & Lambda build artifacts
+infra/.terraform/
+infra/.build/
+infra/*.tfstate
+infra/*.tfstate.*
+infra/tfplan
+
+# Python cache
+__pycache__/
+*.pyc

@@ -11,6 +11,8 @@ import android.widget.TextView;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.json.JSONObject;
+
 public class ResultActivity extends AppCompatActivity {
 
     public static final String EXTRA_TYPE      = "result_type";
@@ -40,6 +42,15 @@ public class ResultActivity extends AppCompatActivity {
 
         renderResult(type, score, total, questions, userAns, correct);
 
+        boolean isPreview = in.getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false);
+        if (!isPreview && SessionStore.isSignedIn(this)) {
+            new CloudApi().recordAttempt(SessionStore.getIdToken(this), type, score, total,
+                    new CloudApi.JsonCallback() {
+                        @Override public void onSuccess(JSONObject body) {}
+                        @Override public void onError(int code, String message) {}
+                    });
+        }
+
         findViewById(R.id.btnResultBack).setOnClickListener(v -> finish());
 
         final String[] finalQuestions = questions;
@@ -60,7 +71,12 @@ public class ResultActivity extends AppCompatActivity {
         btnRetry.setOnClickListener(v -> {
             Class<?> target = resolveActivityClass(finalType);
             if (target != null) {
-                startActivity(new Intent(this, target));
+                Intent retry = new Intent(this, target);
+                retry.putExtra(HomeActivity.EXTRA_FIRST_NAME, in.getStringExtra(HomeActivity.EXTRA_FIRST_NAME));
+                retry.putExtra(HomeActivity.EXTRA_LAST_NAME, in.getStringExtra(HomeActivity.EXTRA_LAST_NAME));
+                retry.putExtra(HomeActivity.EXTRA_ACCOUNT_ID, in.getIntExtra(HomeActivity.EXTRA_ACCOUNT_ID, 0));
+                retry.putExtra(HomeActivity.EXTRA_PREVIEW, in.getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false));
+                startActivity(retry);
             }
             finish();
         });

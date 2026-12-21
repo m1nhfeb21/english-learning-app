@@ -159,9 +159,11 @@
                         android:layout_marginBottom="16dp">
 
                         <CheckBox
+                            android:id="@+id/cbKeepSignedIn"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Keep me signed up"
+                            android:checked="true"
+                            android:text="Keep me signed in"
                             android:textColor="#0284C7"
                             android:buttonTint="#0284C7"
                             android:textSize="14sp"/>
@@ -172,8 +174,11 @@
                             android:layout_weight="1"/>
 
                         <TextView
+                            android:id="@+id/tvForgotPassword"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:clickable="true"
+                            android:focusable="true"
                             android:text="Forgot your password?"
                             android:textColor="#0284C7"
                             android:textSize="14sp"/>
@@ -343,11 +348,14 @@
                     android:orientation="horizontal">
 
                     <TextView
+                        android:id="@+id/btnGoogleLogin"
                         android:layout_width="0dp"
                         android:layout_height="50dp"
                         android:layout_weight="1"
                         android:layout_marginEnd="8dp"
                         android:background="@drawable/bg_btn_outline"
+                        android:clickable="true"
+                        android:focusable="true"
                         android:gravity="center"
                         android:text="Google"
                         android:textColor="#374151"

@@ -14,6 +14,17 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField("String", "API_BASE_URL", "\"https://vbmi1or2w9.execute-api.ap-southeast-2.amazonaws.com/\"")
+        buildConfigField("String", "COGNITO_REGION", "\"ap-southeast-2\"")
+        buildConfigField("String", "COGNITO_CLIENT_ID", "\"5m05c824e2phmrt0rp4aj7j5u0\"")
+        buildConfigField("String", "COGNITO_DOMAIN", "\"https://weblabhub-dev-5c559058.auth.ap-southeast-2.amazoncognito.com\"")
+        buildConfigField("String", "COGNITO_REDIRECT_URI", "\"englishlearning://auth/callback\"")
+        buildConfigField("String", "COGNITO_LOGOUT_URI", "\"englishlearning://auth/logout\"")
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     buildTypes {
@@ -41,7 +52,7 @@ dependencies {
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation("androidx.test:core:1.5.0")
+    androidTestImplementation("androidx.test:core:1.6.1")
     // OkHttp supports Java callbacks without coroutines or Retrofit.
     implementation("com.squareup.okhttp3:okhttp:4.11.0")
 }

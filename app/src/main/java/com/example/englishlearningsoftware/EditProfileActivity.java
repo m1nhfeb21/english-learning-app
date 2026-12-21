@@ -6,6 +6,8 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.json.JSONObject;
+
 public class EditProfileActivity extends AppCompatActivity {
     private EditText editName;
     private EditText editGoal;
@@ -59,6 +61,36 @@ public class EditProfileActivity extends AppCompatActivity {
         }
 
         ProfileStore.save(this, getIntent(), name, goal, minutes);
+        boolean isPreview = getIntent().getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false);
+        if (!isPreview && SessionStore.isSignedIn(this)) {
+            findViewById(R.id.btnSaveProfile).setEnabled(false);
+            new CloudApi().updateMe(SessionStore.getIdToken(this), name, goal, minutes, "",
+                    new CloudApi.JsonCallback() {
+                        @Override
+                        public void onSuccess(JSONObject body) {
+                            runOnUiThread(() -> {
+                                if (isDestroyed() || isFinishing()) return;
+                                Toast.makeText(EditProfileActivity.this,
+                                        "Đã lưu hồ sơ lên AWS Cloud.", Toast.LENGTH_SHORT).show();
+                                setResult(RESULT_OK);
+                                finish();
+                            });
+                        }
+
+                        @Override
+                        public void onError(int code, String message) {
+                            runOnUiThread(() -> {
+                                if (isDestroyed() || isFinishing()) return;
+                                Toast.makeText(EditProfileActivity.this,
+                                        "Đã lưu cục bộ (lỗi đồng bộ cloud: " + message + ")",
+                                        Toast.LENGTH_SHORT).show();
+                                setResult(RESULT_OK);
+                                finish();
+                            });
+                        }
+                    });
+            return;
+        }
         Toast.makeText(this, R.string.profile_saved, Toast.LENGTH_SHORT).show();
         setResult(RESULT_OK);
         finish();

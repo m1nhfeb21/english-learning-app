@@ -1,10 +1,14 @@
 package com.example.englishlearningsoftware;
 
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
+import android.text.InputType;
 import android.view.View;
 import android.widget.Button;
+import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -18,9 +22,6 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.transition.AutoTransition;
 import androidx.transition.TransitionManager;
 
-import org.json.JSONException;
-import org.json.JSONObject;
-
 import okhttp3.Call;
 
 public class MainActivity extends AppCompatActivity implements View.OnClickListener {
@@ -32,6 +33,9 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     private TextView btnToggleSignUp;
     private Button btnSubmit;
     private Button btnPreview;
+    private TextView btnGoogleLogin;
+    private TextView tvForgotPassword;
+    private CheckBox cbKeepSignedIn;
     private EditText etLoginEmail;
     private EditText etLoginPassword;
     private EditText etSignUpFirstName;
@@ -40,38 +44,57 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     private EditText etSignUpPhone;
     private EditText etSignUpPassword;
     private EditText etSignUpConfirmPassword;
-    private AccountApi accountApi;
+    private CognitoAuthApi authApi;
     private Call pendingCall;
     private boolean signUp;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        authApi = new CognitoAuthApi();
+
+        boolean hasOAuthCallback = isOAuthCallbackIntent(getIntent());
+        if (!hasOAuthCallback && SessionStore.shouldAutoSignIn(this)) {
+            if (SessionStore.isTokenExpiringSoon(this) && !SessionStore.getRefreshToken(this).isEmpty()) {
+                refreshSessionAndOpenHome();
+            } else {
+                openHomeFromSession();
+                return;
+            }
+        }
+
         setContentView(R.layout.activity_main);
         bindViews();
-        accountApi = new AccountApi(getString(R.string.api_base_url));
         btnToggleSignIn.setOnClickListener(this);
         btnToggleSignUp.setOnClickListener(this);
         btnSubmit.setOnClickListener(this);
         btnPreview.setOnClickListener(this);
+        btnGoogleLogin.setOnClickListener(this);
+        tvForgotPassword.setOnClickListener(this);
         showForm(savedInstanceState != null
                 && savedInstanceState.getBoolean(STATE_SIGN_UP), false);
 
-        ViewCompat.setOnApplyWindowInsetsListener(rootLayout,
-                new androidx.core.view.OnApplyWindowInsetsListener() {
-                    @Override
-                    public WindowInsetsCompat onApplyWindowInsets(View view,
-                            WindowInsetsCompat windowInsets) {
-                        Insets bars = windowInsets.getInsets(
-                                WindowInsetsCompat.Type.systemBars());
-                        Insets keyboard = windowInsets.getInsets(
-                                WindowInsetsCompat.Type.ime());
-                        view.setPadding(bars.left, bars.top, bars.right,
-                                Math.max(bars.bottom, keyboard.bottom));
-                        return windowInsets;
-                    }
-                });
+        ViewCompat.setOnApplyWindowInsetsListener(rootLayout, (view, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+            Insets keyboard = windowInsets.getInsets(WindowInsetsCompat.Type.ime());
+            view.setPadding(bars.left, bars.top, bars.right,
+                    Math.max(bars.bottom, keyboard.bottom));
+            return windowInsets;
+        });
         ViewCompat.requestApplyInsets(rootLayout);
+
+        if (hasOAuthCallback) {
+            handleOAuthCallback(getIntent().getData());
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (isOAuthCallbackIntent(intent)) {
+            handleOAuthCallback(intent.getData());
+        }
     }
 
     private void bindViews() {
@@ -82,6 +105,9 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         btnToggleSignUp = findViewById(R.id.btnToggleSignUp);
         btnSubmit = findViewById(R.id.btnSubmit);
         btnPreview = findViewById(R.id.btnPreview);
+        btnGoogleLogin = findViewById(R.id.btnGoogleLogin);
+        tvForgotPassword = findViewById(R.id.tvForgotPassword);
+        cbKeepSignedIn = findViewById(R.id.cbKeepSignedIn);
         etLoginEmail = findViewById(R.id.etLoginEmail);
         etLoginPassword = findViewById(R.id.etLoginPassword);
         etSignUpFirstName = findViewById(R.id.etSignUpFirstName);
@@ -101,6 +127,10 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             showForm(true, true);
         } else if (id == R.id.btnPreview) {
             openHome("", "", 0, true);
+        } else if (id == R.id.btnGoogleLogin) {
+            startGoogleLogin();
+        } else if (id == R.id.tvForgotPassword) {
+            showMessage("Vui lòng dùng Google hoặc đặt lại mật khẩu trên AWS Cognito.");
         } else if (id == R.id.btnSubmit) {
             if (signUp) {
                 register();
@@ -128,42 +158,132 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         setLoading(false);
     }
 
-    private void login() {
-        String loginInput = etLoginEmail.getText().toString().trim();
+    private void startGoogleLogin() {
+        String verifier = CognitoAuthApi.generateCodeVerifier();
+        String challenge = CognitoAuthApi.generateCodeChallenge(verifier);
+        String state = CognitoAuthApi.generateState();
+        SessionStore.savePkce(this, verifier, state);
+        String url = CognitoAuthApi.buildGoogleAuthorizeUrl(
+                BuildConfig.COGNITO_DOMAIN,
+                BuildConfig.COGNITO_CLIENT_ID,
+                BuildConfig.COGNITO_REDIRECT_URI,
+                challenge,
+                state);
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception error) {
+            showMessage("Không mở được trình duyệt để đăng nhập Google.");
+        }
+    }
 
-        String password = etLoginPassword.getText().toString();
-        if (loginInput.isEmpty() || password.isEmpty()) {
-            showMessage(R.string.enter_all_fields);
+    private boolean isOAuthCallbackIntent(Intent intent) {
+        if (intent == null || intent.getData() == null) {
+            return false;
+        }
+        Uri data = intent.getData();
+        return "englishlearning".equals(data.getScheme()) && "auth".equals(data.getHost());
+    }
+
+    private void handleOAuthCallback(Uri data) {
+        String error = data.getQueryParameter("error");
+        if (error != null && !error.isEmpty()) {
+            String desc = data.getQueryParameter("error_description");
+            SessionStore.clearPkce(this);
+            showMessage(desc != null && !desc.isEmpty() ? desc : "Đăng nhập Google bị hủy.");
+            return;
+        }
+        String code = data.getQueryParameter("code");
+        String returnedState = data.getQueryParameter("state");
+        String expectedState = SessionStore.getPkceState(this);
+        String verifier = SessionStore.getPkceVerifier(this);
+        SessionStore.clearPkce(this);
+
+        if (code == null || code.isEmpty() || verifier.isEmpty()) {
+            showMessage("Thiếu mã xác thực từ Google. Vui lòng thử lại.");
+            return;
+        }
+        if (expectedState.isEmpty() || !expectedState.equals(returnedState)) {
+            showMessage("Trạng thái xác thực không hợp lệ. Vui lòng thử lại.");
             return;
         }
         setLoading(true);
-        pendingCall = accountApi.login(loginInput, password, new AccountApi.ResultCallback() {
+        pendingCall = authApi.exchangeCodeForTokens(code, verifier, new CognitoAuthApi.AuthCallback() {
             @Override
-            public void onResult(final int code, final String body) {
-                updateUi(new Runnable() {
-                    @Override
-                    public void run() {
-                        pendingCall = null;
-                        setLoading(false);
-                        if (code >= 200 && code < 300) {
-                            try {
-                                JSONObject account = new JSONObject(body);
-                                openHome(account.optString("firstName", ""),
-                                        account.optString("lastName", ""),
-                                        account.optInt("accountId", 0), false);
-                            } catch (JSONException error) {
-                                showMessage(R.string.invalid_backend_data);
-                            }
-                        } else {
-                            showLoginError(code);
-                        }
-                    }
+            public void onSuccess(CognitoAuthApi.TokenResult tokens) {
+                updateUi(() -> {
+                    pendingCall = null;
+                    setLoading(false);
+                    boolean keep = cbKeepSignedIn == null || cbKeepSignedIn.isChecked();
+                    SessionStore.saveTokens(MainActivity.this, tokens.idToken,
+                            tokens.accessToken, tokens.refreshToken, tokens.expiresInSeconds, keep);
+                    openHomeFromSession();
                 });
             }
 
             @Override
-            public void onFailure() {
-                handleConnectionFailure();
+            public void onError(String errorType, String message) {
+                updateUi(() -> {
+                    pendingCall = null;
+                    setLoading(false);
+                    showMessage(message);
+                });
+            }
+        });
+    }
+
+    private void refreshSessionAndOpenHome() {
+        String refreshToken = SessionStore.getRefreshToken(this);
+        authApi.refreshTokens(refreshToken, new CognitoAuthApi.AuthCallback() {
+            @Override
+            public void onSuccess(CognitoAuthApi.TokenResult tokens) {
+                updateUi(() -> {
+                    SessionStore.saveTokens(MainActivity.this, tokens.idToken,
+                            tokens.accessToken, tokens.refreshToken, tokens.expiresInSeconds, true);
+                    openHomeFromSession();
+                });
+            }
+
+            @Override
+            public void onError(String errorType, String message) {
+                updateUi(() -> SessionStore.clear(MainActivity.this));
+            }
+        });
+    }
+
+    private void login() {
+        String email = etLoginEmail.getText().toString().trim();
+        String password = etLoginPassword.getText().toString();
+        if (email.isEmpty() || password.isEmpty()) {
+            showMessage(R.string.enter_all_fields);
+            return;
+        }
+        setLoading(true);
+        pendingCall = authApi.signIn(email, password, new CognitoAuthApi.AuthCallback() {
+            @Override
+            public void onSuccess(CognitoAuthApi.TokenResult tokens) {
+                updateUi(() -> {
+                    pendingCall = null;
+                    setLoading(false);
+                    boolean keep = cbKeepSignedIn != null && cbKeepSignedIn.isChecked();
+                    SessionStore.saveTokens(MainActivity.this, tokens.idToken,
+                            tokens.accessToken, tokens.refreshToken, tokens.expiresInSeconds, keep);
+                    openHomeFromSession();
+                });
+            }
+
+            @Override
+            public void onError(String errorType, String message) {
+                updateUi(() -> {
+                    pendingCall = null;
+                    setLoading(false);
+                    if ("UserNotConfirmedException".equals(errorType)) {
+                        showConfirmOtpDialog(email);
+                    } else if ("NotAuthorizedException".equals(errorType)) {
+                        showMessage("Sai email hoặc mật khẩu.");
+                    } else {
+                        showMessage(message);
+                    }
+                });
             }
         });
     }
@@ -172,10 +292,9 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         String firstName = etSignUpFirstName.getText().toString().trim();
         String lastName = etSignUpLastName.getText().toString().trim();
         String email = etSignUpEmail.getText().toString().trim();
-        String phone = etSignUpPhone.getText().toString().trim();
         String password = etSignUpPassword.getText().toString();
         String confirmPassword = etSignUpConfirmPassword.getText().toString();
-        if (firstName.isEmpty() || lastName.isEmpty() || email.isEmpty() || phone.isEmpty()
+        if (firstName.isEmpty() || lastName.isEmpty() || email.isEmpty()
                 || password.isEmpty() || confirmPassword.isEmpty()) {
             showMessage(R.string.enter_all_fields);
             return;
@@ -184,66 +303,96 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
             showMessage(R.string.password_mismatch);
             return;
         }
-        try {
-            JSONObject account = new JSONObject();
-            account.put("firstName", firstName);
-            account.put("lastName", lastName);
-            account.put("email", email);
-            account.put("phoneNumber", phone);
-            account.put("password", password);
-            setLoading(true);
-            pendingCall = accountApi.register(account.toString(), new AccountApi.ResultCallback() {
-                @Override
-                public void onResult(final int code, String body) {
-                    updateUi(new Runnable() {
-                        @Override
-                        public void run() {
-                            pendingCall = null;
-                            setLoading(false);
-                            if (code >= 200 && code < 300) {
-                                showMessage(R.string.register_success);
-                                etLoginEmail.setText(etSignUpEmail.getText());
-                                etSignUpPassword.setText("");
-                                etSignUpConfirmPassword.setText("");
-                                showForm(false, true);
-                            } else {
-                                Toast.makeText(MainActivity.this,
-                                        getString(R.string.register_http_error, code),
-                                        Toast.LENGTH_SHORT).show();
-                            }
-                        }
-                    });
-                }
-
-                @Override
-                public void onFailure() {
-                    handleConnectionFailure();
-                }
-            });
-        } catch (JSONException error) {
-            setLoading(false);
-            showMessage(R.string.invalid_registration_data);
+        if (!CognitoAuthApi.isValidCognitoPassword(password)) {
+            showMessage("Mật khẩu cần ít nhất 12 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.");
+            return;
         }
-    }
-
-    private void handleConnectionFailure() {
-        updateUi(new Runnable() {
+        String fullName = (firstName + " " + lastName).trim();
+        setLoading(true);
+        pendingCall = authApi.signUp(email, password, fullName, new CognitoAuthApi.SimpleCallback() {
             @Override
-            public void run() {
-                pendingCall = null;
-                setLoading(false);
-                showMessage(R.string.connection_error);
+            public void onSuccess() {
+                updateUi(() -> {
+                    pendingCall = null;
+                    setLoading(false);
+                    showMessage("Đã gửi mã xác thực OTP tới email của bạn.");
+                    showConfirmOtpDialog(email);
+                });
+            }
+
+            @Override
+            public void onError(String errorType, String message) {
+                updateUi(() -> {
+                    pendingCall = null;
+                    setLoading(false);
+                    showMessage(message);
+                });
             }
         });
     }
 
+    private void showConfirmOtpDialog(String email) {
+        EditText input = new EditText(this);
+        input.setHint("Nhập mã OTP 6 số");
+        input.setInputType(InputType.TYPE_CLASS_NUMBER);
+        int pad = (int) (18 * getResources().getDisplayMetrics().density);
+        input.setPadding(pad, pad, pad, pad);
+
+        new AlertDialog.Builder(this)
+                .setTitle("Xác thực email")
+                .setMessage("Nhập mã OTP Cognito đã gửi tới " + email)
+                .setView(input)
+                .setPositiveButton("Xác thực", (dialog, which) -> {
+                    String code = input.getText().toString().trim();
+                    if (code.isEmpty()) {
+                        showMessage("Vui lòng nhập mã OTP.");
+                        return;
+                    }
+                    setLoading(true);
+                    pendingCall = authApi.confirmSignUp(email, code, new CognitoAuthApi.SimpleCallback() {
+                        @Override
+                        public void onSuccess() {
+                            updateUi(() -> {
+                                pendingCall = null;
+                                setLoading(false);
+                                showMessage("Xác thực thành công! Bạn có thể đăng nhập.");
+                                etLoginEmail.setText(email);
+                                etSignUpPassword.setText("");
+                                etSignUpConfirmPassword.setText("");
+                                showForm(false, true);
+                            });
+                        }
+
+                        @Override
+                        public void onError(String errorType, String message) {
+                            updateUi(() -> {
+                                pendingCall = null;
+                                setLoading(false);
+                                showMessage(message);
+                            });
+                        }
+                    });
+                })
+                .setNeutralButton("Gửi lại mã", (dialog, which) -> authApi.resendConfirmationCode(
+                        email, new CognitoAuthApi.SimpleCallback() {
+                            @Override
+                            public void onSuccess() {
+                                updateUi(() -> showMessage("Đã gửi lại mã OTP."));
+                            }
+
+                            @Override
+                            public void onError(String errorType, String message) {
+                                updateUi(() -> showMessage(message));
+                            }
+                        }))
+                .setNegativeButton("Đóng", null)
+                .show();
+    }
+
     private void updateUi(final Runnable action) {
-        runOnUiThread(new Runnable() {
-            @Override
-            public void run() {
-                if (!isFinishing() && !isDestroyed()) {
-                    action.run();
-                }
+        runOnUiThread(() -> {
+            if (!isFinishing() && !isDestroyed()) {
+                action.run();
             }
         });
     }
@@ -251,6 +400,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     private void setLoading(boolean loading) {
         btnSubmit.setEnabled(!loading);
         btnPreview.setEnabled(!loading);
+        btnGoogleLogin.setEnabled(!loading);
         btnToggleSignIn.setEnabled(!loading);
         btnToggleSignUp.setEnabled(!loading);
         if (loading) {
@@ -260,23 +410,17 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         }
     }
 
-    private void showLoginError(int code) {
-        int message;
-        switch (code) {
-            case 400: message = R.string.login_invalid; break;
-            case 401: message = R.string.login_unauthorized; break;
-            case 404: message = R.string.login_api_not_found; break;
-            case 500: message = R.string.backend_error; break;
-            default:
-                Toast.makeText(this, getString(R.string.login_http_error, code),
-                        Toast.LENGTH_SHORT).show();
-                return;
-        }
-        showMessage(message);
-    }
-
     private void showMessage(int message) {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+    }
+
+    private void showMessage(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    private void openHomeFromSession() {
+        String name = SessionStore.getDisplayName(this);
+        openHome(name, "", 0, false);
     }
 
     private void openHome(String firstName, String lastName, int accountId, boolean preview) {

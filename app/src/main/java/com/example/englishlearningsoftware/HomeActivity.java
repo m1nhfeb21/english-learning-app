@@ -10,6 +10,7 @@ import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -17,6 +18,8 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+
+import org.json.JSONObject;
 
 public class HomeActivity extends AppCompatActivity {
     public static final String EXTRA_FIRST_NAME = "firstName";
@@ -65,6 +68,7 @@ public class HomeActivity extends AppCompatActivity {
 
         btnLogout.setOnClickListener(view -> {
             if (!preview) {
+                SessionStore.clear(HomeActivity.this);
                 Intent intent = new Intent(HomeActivity.this, MainActivity.class);
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                 startActivity(intent);
@@ -93,7 +97,49 @@ public class HomeActivity extends AppCompatActivity {
             welcome.setText(name.trim().isEmpty()
                     ? getString(R.string.welcome_back)
                     : getString(R.string.welcome_name, name));
+            syncProfileAndStatsFromCloud();
         }
+    }
+
+    private void syncProfileAndStatsFromCloud() {
+        if (!SessionStore.isSignedIn(this)) {
+            return;
+        }
+        new CloudApi().getMe(SessionStore.getIdToken(this), new CloudApi.JsonCallback() {
+            @Override
+            public void onSuccess(JSONObject body) {
+                runOnUiThread(() -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    String displayName = body.optString("displayName", "").trim();
+                    String goal = body.optString("learningGoal", getString(R.string.profile_goal));
+                    int minutes = body.optInt("dailyMinutes", 20);
+                    String avatarUrl = body.optString("avatarUrl", "");
+                    if (!displayName.isEmpty()) {
+                        ProfileStore.save(HomeActivity.this, getIntent(), displayName, goal, minutes);
+                        welcome.setText(getString(R.string.welcome_name, displayName));
+                    }
+                    if (!avatarUrl.isEmpty()) {
+                        ProfileStore.setAvatarUrl(HomeActivity.this, getIntent(), avatarUrl);
+                        ProfileAvatar.bind(HomeActivity.this, getIntent(),
+                                findViewById(R.id.ivHomeAvatar), findViewById(R.id.tvHomeAvatar));
+                    }
+                    JSONObject stats = body.optJSONObject("stats");
+                    if (stats != null) {
+                        int weeklyProgress = stats.optInt("weeklyProgress", 0);
+                        int sessionsCount = stats.optInt("sessionsCount", 0);
+                        int wordsLearned = stats.optInt("wordsLearned", 0);
+                        ((TextView) findViewById(R.id.tvWeeklyProgressPercent)).setText(weeklyProgress + "%");
+                        ((ProgressBar) findViewById(R.id.pbWeeklyProgress)).setProgress(weeklyProgress);
+                        ((TextView) findViewById(R.id.tvWeeklySessions)).setText(sessionsCount + " buổi học");
+                        ((TextView) findViewById(R.id.tvWeeklyWords)).setText(wordsLearned + " từ vựng đã học");
+                    }
+                });
+            }
+
+            @Override
+            public void onError(int code, String message) {
+            }
+        });
     }
 
     private void setupExercises(Bundle savedInstanceState) {

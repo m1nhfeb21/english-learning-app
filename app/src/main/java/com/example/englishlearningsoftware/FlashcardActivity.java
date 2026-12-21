@@ -15,6 +15,9 @@ import android.widget.Toast;
 
 import androidx.appcompat.app.AppCompatActivity;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -48,6 +51,8 @@ public class FlashcardActivity extends AppCompatActivity {
     private Button btnSaveWord;
 
     private ListView lvFlashcards;
+    private boolean isCloudMode;
+    private CloudApi cloudApi;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,10 +64,17 @@ public class FlashcardActivity extends AppCompatActivity {
         controller.setAppearanceLightNavigationBars(true);
 
         dbHelper = new FlashcardDbHelper(this);
+        cloudApi = new CloudApi();
+        isCloudMode = !getIntent().getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false)
+                && SessionStore.isSignedIn(this);
 
         anhXaView();
 
         loadDataTuDatabase();
+
+        if (isCloudMode) {
+            syncFlashcardsFromCloud();
+        }
 
         xuLyLatThe();
 
@@ -254,6 +266,28 @@ public class FlashcardActivity extends AppCompatActivity {
 
                 if (id > 0) {
                     Toast.makeText(FlashcardActivity.this, "Đã lưu từ '" + word + "'", Toast.LENGTH_SHORT).show();
+                    if (isCloudMode) {
+                        final int localId = (int) id;
+                        cloudApi.createFlashcard(SessionStore.getIdToken(FlashcardActivity.this),
+                                word, type, meaning, example, new CloudApi.JsonCallback() {
+                                    @Override
+                                    public void onSuccess(JSONObject body) {
+                                        String cloudId = body.optString("id", "");
+                                        if (!cloudId.isEmpty()) {
+                                            dbHelper.updateCloudId(localId, cloudId);
+                                            runOnUiThread(() -> {
+                                                if (!isDestroyed() && !isFinishing()) {
+                                                    loadDataTuDatabase();
+                                                }
+                                            });
+                                        }
+                                    }
+
+                                    @Override
+                                    public void onError(int code, String message) {
+                                    }
+                                });
+                    }
 
                     etNewWord.setText("");
                     etNewType.setText("");
@@ -313,6 +347,16 @@ public class FlashcardActivity extends AppCompatActivity {
 
                                 boolean daXoa = dbHelper.deleteFlashcard(cardCanXoa.getId());
                                 if (daXoa) {
+                                    if (isCloudMode && cardCanXoa.getCloudId() != null
+                                            && !cardCanXoa.getCloudId().isEmpty()) {
+                                        cloudApi.deleteFlashcard(
+                                                SessionStore.getIdToken(FlashcardActivity.this),
+                                                cardCanXoa.getCloudId(),
+                                                new CloudApi.SimpleCallback() {
+                                                    @Override public void onSuccess() {}
+                                                    @Override public void onError(int code, String message) {}
+                                                });
+                                    }
                                     Toast.makeText(FlashcardActivity.this, "Đã xóa từ '" + cardCanXoa.getWord() + "'", Toast.LENGTH_SHORT).show();
                                     loadDataTuDatabase();
                                 } else {
@@ -324,6 +368,40 @@ public class FlashcardActivity extends AppCompatActivity {
                         .show();
 
                 return true;
+            }
+        });
+    }
+
+    private void syncFlashcardsFromCloud() {
+        cloudApi.getFlashcards(SessionStore.getIdToken(this), new CloudApi.JsonCallback() {
+            @Override
+            public void onSuccess(JSONObject body) {
+                JSONArray items = body.optJSONArray("items");
+                if (items == null) return;
+                List<Flashcard> cloudCards = new ArrayList<>();
+                for (int i = 0; i < items.length(); i++) {
+                    JSONObject obj = items.optJSONObject(i);
+                    if (obj == null) continue;
+                    Flashcard card = new Flashcard(
+                            obj.optString("word", ""),
+                            obj.optString("type", ""),
+                            obj.optString("meaning", ""),
+                            obj.optString("example", ""));
+                    card.setCloudId(obj.optString("id", ""));
+                    cloudCards.add(card);
+                }
+                if (!cloudCards.isEmpty()) {
+                    dbHelper.replaceAllFromCloud(cloudCards);
+                    runOnUiThread(() -> {
+                        if (!isDestroyed() && !isFinishing()) {
+                            loadDataTuDatabase();
+                        }
+                    });
+                }
+            }
+
+            @Override
+            public void onError(int code, String message) {
             }
         });
     }

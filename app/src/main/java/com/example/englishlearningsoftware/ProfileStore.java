@@ -12,6 +12,7 @@ public final class ProfileStore {
     private static final String GOAL_KEY = "learning_goal";
     private static final String MINUTES_KEY = "daily_minutes";
     private static final String AVATAR_KEY = "avatar_uri";
+    private static final String AVATAR_URL_KEY = "avatar_url";
 
     private ProfileStore() {}
 
@@ -23,8 +24,13 @@ public final class ProfileStore {
         } else if (accountId > 0) {
             scope = "account_" + accountId;
         } else {
-            String name = originalName(intent).toLowerCase(Locale.ROOT);
-            scope = "name_" + Integer.toHexString(name.hashCode());
+            String userSub = SessionStore.getUserSub(context);
+            if (!userSub.isEmpty()) {
+                scope = "sub_" + userSub;
+            } else {
+                String name = originalName(intent).toLowerCase(Locale.ROOT);
+                scope = "name_" + Integer.toHexString(name.hashCode());
+            }
         }
         return context.getSharedPreferences("profile_ui_" + scope, Context.MODE_PRIVATE);
     }
@@ -61,6 +67,16 @@ public final class ProfileStore {
             throw new IllegalArgumentException("Avatar must be a content URI");
         }
         forIntent(context, intent).edit().putString(AVATAR_KEY, uri.toString()).apply();
+    }
+
+    public static String getAvatarUrl(Context context, Intent intent) {
+        return forIntent(context, intent).getString(AVATAR_URL_KEY, "");
+    }
+
+    public static void setAvatarUrl(Context context, Intent intent, String url) {
+        forIntent(context, intent).edit()
+                .putString(AVATAR_URL_KEY, url == null ? "" : url)
+                .apply();
     }
 
     public static void save(Context context, Intent intent, String name,

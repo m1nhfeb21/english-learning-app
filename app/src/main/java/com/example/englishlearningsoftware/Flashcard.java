@@ -12,6 +12,8 @@ public class Flashcard {
 
     private String example;
 
+    private String cloudId;
+
     public Flashcard() {
     }
 
@@ -68,5 +70,13 @@ public class Flashcard {
 
     public void setExample(String example) {
         this.example = example;
+    }
+
+    public String getCloudId() {
+        return cloudId;
+    }
+
+    public void setCloudId(String cloudId) {
+        this.cloudId = cloudId;
     }
 }
