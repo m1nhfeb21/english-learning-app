@@ -2,7 +2,9 @@ package com.example.englishlearningsoftware;
 
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.Button;
@@ -16,6 +18,7 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
@@ -43,6 +46,11 @@ public class FlashcardActivity extends AppCompatActivity {
     private Button btnNextCard;
     private Button btnBackHome;
     private Button btnToggleAddForm;
+    private Button btnOpenAnalytics;
+    private Button btnCardForgot;
+    private Button btnCardRemembered;
+    private long cardShownAtMs;
+    private final JSONArray pendingSessionItems = new JSONArray();
 
     private EditText etNewWord;
     private EditText etNewType;
@@ -128,6 +136,16 @@ public class FlashcardActivity extends AppCompatActivity {
         btnNextCard = findViewById(R.id.btnNextCard);
         btnBackHome = findViewById(R.id.btnBackHome);
         btnToggleAddForm = findViewById(R.id.btnToggleAddForm);
+        btnOpenAnalytics = findViewById(R.id.btnOpenAnalytics);
+        btnCardForgot = findViewById(R.id.btnCardForgot);
+        btnCardRemembered = findViewById(R.id.btnCardRemembered);
+
+        btnOpenAnalytics.setOnClickListener(v -> {
+            flushPracticeSession();
+            startActivity(new Intent(this, AnalyticsActivity.class).putExtras(getIntent()));
+        });
+        btnCardForgot.setOnClickListener(v -> recordCardReview(false));
+        btnCardRemembered.setOnClickListener(v -> recordCardReview(true));
 
         etNewWord = findViewById(R.id.etNewWord);
         etNewType = findViewById(R.id.etNewType);
@@ -189,6 +207,55 @@ public class FlashcardActivity extends AppCompatActivity {
 
         layoutCardFront.setVisibility(View.VISIBLE);
         layoutCardBack.setVisibility(View.GONE);
+        cardShownAtMs = SystemClock.elapsedRealtime();
+    }
+
+    private void recordCardReview(boolean isCorrect) {
+        if (flashcardList.isEmpty() || currentIndex < 0 || currentIndex >= flashcardList.size()) {
+            return;
+        }
+        Flashcard card = flashcardList.get(currentIndex);
+        long elapsedMs = cardShownAtMs > 0 ? (SystemClock.elapsedRealtime() - cardShownAtMs) : 1000L;
+        if (elapsedMs < 50L) elapsedMs = 50L;
+        try {
+            JSONObject entry = new JSONObject();
+            entry.put("word", card.getWord());
+            entry.put("meaning", card.getMeaning() == null ? "" : card.getMeaning());
+            entry.put("isCorrect", isCorrect);
+            entry.put("responseTimeMs", elapsedMs);
+            pendingSessionItems.put(entry);
+        } catch (JSONException ignored) {
+        }
+
+        if (pendingSessionItems.length() >= 5) {
+            flushPracticeSession();
+        }
+        currentIndex = (currentIndex + 1) % flashcardList.size();
+        hienThiTheTo(currentIndex);
+    }
+
+    private void flushPracticeSession() {
+        if (!isCloudMode || pendingSessionItems.length() == 0) {
+            return;
+        }
+        JSONArray batch = new JSONArray();
+        for (int i = 0; i < pendingSessionItems.length(); i++) {
+            batch.put(pendingSessionItems.opt(i));
+        }
+        while (pendingSessionItems.length() > 0) {
+            pendingSessionItems.remove(0);
+        }
+        cloudApi.submitFlashcardSession(SessionStore.getIdToken(this), batch,
+                new CloudApi.JsonCallback() {
+                    @Override public void onSuccess(JSONObject body) {}
+                    @Override public void onError(int code, String message) {}
+                });
+    }
+
+    @Override
+    protected void onStop() {
+        flushPracticeSession();
+        super.onStop();
     }
 
     private void xuLyLatThe() {

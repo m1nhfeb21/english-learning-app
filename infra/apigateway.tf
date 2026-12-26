@@ -44,6 +44,12 @@ locals {
     "DELETE /flashcards/{id}",
     "POST /attempts",
     "GET /attempts/summary",
+    "POST /analytics/flashcard-sessions",
+    "GET /analytics/flashcard-summary",
+    "POST /writing/evaluate",
+    "GET /writing/history",
+    "GET /streaks",
+    "PUT /streaks/reminder",
   ])
 }
 

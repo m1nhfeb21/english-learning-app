@@ -1,19 +1,33 @@
 package com.example.englishlearningsoftware;
 
+import android.Manifest;
+import android.app.TimePickerDialog;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.Gravity;
 import android.view.View;
+import android.widget.Button;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.SwitchCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
+
+import java.util.Locale;
 
 public class ProfileActivity extends AppCompatActivity {
     private TextView nameView;
@@ -22,6 +36,13 @@ public class ProfileActivity extends AppCompatActivity {
     private TextView goalView;
     private TextView minutesView;
     private boolean avatarSelectionPending;
+    private TextView tvStreakCurrent;
+    private TextView tvStreakLongest;
+    private LinearLayout layoutStreakDays;
+    private SwitchCompat switchDailyReminder;
+    private Button btnReminderTime;
+    private boolean updatingReminderUi;
+    private ActivityResultLauncher<String> notificationPermissionLauncher;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -33,6 +54,52 @@ public class ProfileActivity extends AppCompatActivity {
         avatarPhoto = findViewById(R.id.ivProfileAvatar);
         goalView = findViewById(R.id.tvProfileGoal);
         minutesView = findViewById(R.id.tvProfileMinutes);
+        tvStreakCurrent = findViewById(R.id.tvStreakCurrent);
+        tvStreakLongest = findViewById(R.id.tvStreakLongest);
+        layoutStreakDays = findViewById(R.id.layoutStreakDays);
+        switchDailyReminder = findViewById(R.id.switchDailyReminder);
+        btnReminderTime = findViewById(R.id.btnReminderTime);
+
+        notificationPermissionLauncher = registerForActivityResult(
+                new ActivityResultContracts.RequestPermission(), granted -> {
+                    if (granted) {
+                        saveReminderSetting(true,
+                                DailyReminderScheduler.getHour(this),
+                                DailyReminderScheduler.getMinute(this));
+                    } else {
+                        updatingReminderUi = true;
+                        switchDailyReminder.setChecked(false);
+                        updatingReminderUi = false;
+                        Toast.makeText(this, "Cần cấp quyền thông báo để bật nhắc học hằng ngày.",
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
+
+        updateReminderViews(
+                DailyReminderScheduler.isEnabled(this),
+                DailyReminderScheduler.getHour(this),
+                DailyReminderScheduler.getMinute(this));
+
+        switchDailyReminder.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (updatingReminderUi) return;
+            if (isChecked && Build.VERSION.SDK_INT >= 33
+                    && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+                return;
+            }
+            saveReminderSetting(isChecked,
+                    DailyReminderScheduler.getHour(this),
+                    DailyReminderScheduler.getMinute(this));
+        });
+
+        btnReminderTime.setOnClickListener(view -> {
+            int curHour = DailyReminderScheduler.getHour(this);
+            int curMinute = DailyReminderScheduler.getMinute(this);
+            new TimePickerDialog(this, (picker, hourOfDay, minute) -> {
+                saveReminderSetting(switchDailyReminder.isChecked(), hourOfDay, minute);
+            }, curHour, curMinute, true).show();
+        });
 
         ActivityResultLauncher<String[]> avatarPicker = registerForActivityResult(
                 new ActivityResultContracts.OpenDocument(), uri -> {
@@ -81,6 +148,98 @@ public class ProfileActivity extends AppCompatActivity {
         boolean isPreview = getIntent().getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false);
         if (!isPreview && SessionStore.isSignedIn(this)) {
             refreshFromCloud();
+            refreshStreaksFromCloud();
+        }
+    }
+
+    private void updateReminderViews(boolean enabled, int hour, int minute) {
+        updatingReminderUi = true;
+        switchDailyReminder.setChecked(enabled);
+        updatingReminderUi = false;
+        btnReminderTime.setText(String.format(Locale.US, "Giờ nhắc: %02d:%02d", hour, minute));
+    }
+
+    private void saveReminderSetting(boolean enabled, int hour, int minute) {
+        DailyReminderScheduler.save(this, enabled, hour, minute);
+        updateReminderViews(enabled, hour, minute);
+        boolean isPreview = getIntent().getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false);
+        if (!isPreview && SessionStore.isSignedIn(this)) {
+            new CloudApi().updateReminder(SessionStore.getIdToken(this),
+                    enabled, hour, minute, "Asia/Ho_Chi_Minh",
+                    new CloudApi.JsonCallback() {
+                        @Override
+                        public void onSuccess(JSONObject body) {
+                            runOnUiThread(() -> {
+                                if (!isDestroyed() && !isFinishing()) {
+                                    Toast.makeText(ProfileActivity.this,
+                                            enabled ? "Đã bật nhắc học hằng ngày." : "Đã tắt nhắc học.",
+                                            Toast.LENGTH_SHORT).show();
+                                }
+                            });
+                        }
+
+                        @Override
+                        public void onError(int code, String message) {
+                        }
+                    });
+        } else {
+            Toast.makeText(this,
+                    enabled ? "Đã đặt lịch nhắc học trên thiết bị." : "Đã tắt nhắc học.",
+                    Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void refreshStreaksFromCloud() {
+        new CloudApi().getStreaks(SessionStore.getIdToken(this), new CloudApi.JsonCallback() {
+            @Override
+            public void onSuccess(JSONObject body) {
+                runOnUiThread(() -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    int current = body.optInt("currentStreak", 0);
+                    int longest = body.optInt("longestStreak", 0);
+                    tvStreakCurrent.setText("Hiện tại: " + current + " ngày");
+                    tvStreakLongest.setText("Kỷ lục: " + longest + " ngày");
+                    renderStreakDays(body.optJSONArray("last7Days"));
+
+                    JSONObject reminder = body.optJSONObject("reminder");
+                    if (reminder != null) {
+                        boolean enabled = reminder.optBoolean("enabled", false);
+                        int hour = reminder.optInt("hour", 20);
+                        int minute = reminder.optInt("minute", 0);
+                        DailyReminderScheduler.save(ProfileActivity.this, enabled, hour, minute);
+                        updateReminderViews(enabled, hour, minute);
+                    }
+                });
+            }
+
+            @Override
+            public void onError(int code, String message) {
+            }
+        });
+    }
+
+    private void renderStreakDays(JSONArray days) {
+        layoutStreakDays.removeAllViews();
+        if (days == null) return;
+        float d = getResources().getDisplayMetrics().density;
+        for (int i = 0; i < days.length(); i++) {
+            JSONObject obj = days.optJSONObject(i);
+            if (obj == null) continue;
+            boolean active = obj.optBoolean("active", false);
+            String dateStr = obj.optString("date", "");
+            String label = dateStr.length() >= 10 ? dateStr.substring(8, 10) : String.valueOf(i + 1);
+
+            TextView badge = new TextView(this);
+            badge.setText(label);
+            badge.setTextSize(11f);
+            badge.setGravity(Gravity.CENTER);
+            badge.setTextColor(active ? Color.WHITE : Color.parseColor("#6B7280"));
+            badge.setBackgroundResource(active ? R.drawable.bg_primary_red : R.drawable.bg_btn_outline);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    (int) (34 * d), (int) (34 * d));
+            lp.setMargins((int) (3 * d), 0, (int) (3 * d), 0);
+            badge.setLayoutParams(lp);
+            layoutStreakDays.addView(badge);
         }
     }
 

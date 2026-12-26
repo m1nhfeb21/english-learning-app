@@ -66,6 +66,12 @@ public class HomeActivity extends AppCompatActivity {
         findViewById(R.id.btnOpenPractice).setOnClickListener(
                 view -> openIfInstalled("QuizActivity", "PracticeActivity", "ExerciseActivity"));
 
+        findViewById(R.id.cardWeeklyProgress).setOnClickListener(view -> {
+            Intent intent = new Intent(HomeActivity.this, AnalyticsActivity.class);
+            intent.putExtras(getIntent());
+            startActivity(intent);
+        });
+
         btnLogout.setOnClickListener(view -> {
             if (!preview) {
                 SessionStore.clear(HomeActivity.this);
