@@ -7,6 +7,7 @@
     android:background="#F5F6F8">
 
     <ScrollView
+        android:id="@+id/homeScrollView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
@@ -34,6 +35,7 @@
                     android:layout_weight="1"
                     android:orientation="vertical">
                     <TextView
+                        android:id="@+id/tvGreeting"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Chào buổi sáng"
@@ -235,7 +237,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="25 từ   10/25"
+                            android:text="8 từ · Thể thao"
                             android:textColor="#858B94"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -270,7 +272,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="20 từ   9/20"
+                            android:text="8 từ · Nhà hàng"
                             android:textColor="#858B94"
                             android:textSize="11sp" />
                     </LinearLayout>
@@ -406,6 +408,7 @@
                 <include android:id="@+id/btnOpenFillBlank" layout="@layout/item_home_exercise" />
                 <include android:id="@+id/btnOpenWriting" layout="@layout/item_home_exercise" />
                 <include android:id="@+id/btnOpenAiWriting" layout="@layout/item_home_exercise" />
+                <include android:id="@+id/btnOpenSpeaking" layout="@layout/item_home_exercise" />
             </LinearLayout>
 
             <TextView

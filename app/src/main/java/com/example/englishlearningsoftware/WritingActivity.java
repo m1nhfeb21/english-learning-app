@@ -4,6 +4,7 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
 import android.text.Editable;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
@@ -28,6 +29,7 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -69,16 +71,28 @@ public class WritingActivity extends AppCompatActivity {
     private LinearLayout layoutFeedback;
     private TextView     tvFeedbackIcon, tvFeedbackText;
     private Button       btnCheck, btnNext;
-    private Button       btnModeWord, btnModeAi, btnChangeAiPrompt, btnAiEvaluate;
+    private Button       btnModeWord, btnModeAi, btnChangeAiPrompt, btnAiEvaluate, btnSpeakCorrected;
     private View         layoutWordWriting, layoutWordFooter, layoutAiWriting, layoutAiResult;
+    private LinearLayout layoutWritingHistoryList;
     private TextView     tvAiPrompt, tvAiScore, tvAiOriginalMarked, tvAiCorrected, tvAiGrammarErrors, tvAiSpellingErrors, tvAiFeedbackVi;
     private EditText     etAiParagraph;
     private ProgressBar  pbAiLoading;
+    private TextToSpeech tts;
+    private boolean      ttsReady;
+    private String       lastCorrectedText = "";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_writing);
+        EdgeToEdgeHelper.apply(findViewById(R.id.writingRoot));
+
+        tts = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS) {
+                int res = tts.setLanguage(Locale.ENGLISH);
+                ttsReady = res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED;
+            }
+        });
 
         bindViews();
         setupTextWatcher();
@@ -104,6 +118,8 @@ public class WritingActivity extends AppCompatActivity {
         btnChangeAiPrompt = findViewById(R.id.btnChangeAiPrompt);
         etAiParagraph = findViewById(R.id.etAiParagraph);
         btnAiEvaluate = findViewById(R.id.btnAiEvaluate);
+        btnSpeakCorrected = findViewById(R.id.btnSpeakCorrected);
+        layoutWritingHistoryList = findViewById(R.id.layoutWritingHistoryList);
         pbAiLoading = findViewById(R.id.pbAiLoading);
         tvAiScore = findViewById(R.id.tvAiScore);
         tvAiOriginalMarked = findViewById(R.id.tvAiOriginalMarked);
@@ -121,7 +137,21 @@ public class WritingActivity extends AppCompatActivity {
             layoutAiResult.setVisibility(View.GONE);
         });
         btnAiEvaluate.setOnClickListener(v -> evaluateWithAi());
+        btnSpeakCorrected.setOnClickListener(v -> {
+            if (ttsReady && !lastCorrectedText.isEmpty()) {
+                tts.speak(lastCorrectedText, TextToSpeech.QUEUE_FLUSH, null, "writing_corrected");
+            }
+        });
         setAiMode(getIntent().getBooleanExtra(EXTRA_AI_MODE, false));
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) {
+            tts.stop();
+            tts.shutdown();
+        }
+        super.onDestroy();
     }
 
     private void setAiMode(boolean aiMode) {
@@ -132,6 +162,92 @@ public class WritingActivity extends AppCompatActivity {
         btnModeWord.setTextColor(Color.parseColor(aiMode ? "#374151" : "#FFFFFF"));
         btnModeAi.setBackground(getDrawable(aiMode ? R.drawable.bg_primary_red : R.drawable.bg_btn_outline));
         btnModeAi.setTextColor(Color.parseColor(aiMode ? "#FFFFFF" : "#374151"));
+        if (aiMode) {
+            loadWritingHistory();
+        }
+    }
+
+    private void loadWritingHistory() {
+        boolean isPreview = getIntent().getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false);
+        if (isPreview || !SessionStore.isSignedIn(this)) {
+            layoutWritingHistoryList.removeAllViews();
+            TextView tv = new TextView(this);
+            tv.setText("Đăng nhập AWS để xem lại lịch sử chấm bài AI.");
+            tv.setTextColor(Color.parseColor("#6B7280"));
+            tv.setTextSize(12f);
+            layoutWritingHistoryList.addView(tv);
+            return;
+        }
+        SessionStore.withFreshToken(this, idToken -> new CloudApi().getWritingHistory(idToken, new CloudApi.JsonCallback() {
+            @Override
+            public void onSuccess(JSONObject body) {
+                runOnUiThread(() -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    layoutWritingHistoryList.removeAllViews();
+                    JSONArray items = body.optJSONArray("items");
+                    if (items == null || items.length() == 0) {
+                        TextView tv = new TextView(WritingActivity.this);
+                        tv.setText("Chưa có bài viết nào được chấm.");
+                        tv.setTextColor(Color.parseColor("#6B7280"));
+                        tv.setTextSize(12f);
+                        layoutWritingHistoryList.addView(tv);
+                        return;
+                    }
+                    int limit = Math.min(items.length(), 8);
+                    for (int i = 0; i < limit; i++) {
+                        JSONObject item = items.optJSONObject(i);
+                        if (item == null) continue;
+                        String userText = item.optString("userText", "");
+                        int s = item.optInt("score", 0);
+                        String preview = userText.length() > 55 ? userText.substring(0, 55) + "…" : userText;
+                        TextView row = new TextView(WritingActivity.this);
+                        row.setText(s + "/100  ·  " + preview);
+                        row.setTextColor(Color.parseColor("#374151"));
+                        row.setTextSize(13f);
+                        row.setPadding(6, 12, 6, 12);
+                        row.setOnClickListener(v -> renderAiEvaluation(item, userText));
+                        layoutWritingHistoryList.addView(row);
+                    }
+                });
+            }
+
+            @Override
+            public void onError(int code, String message) {
+            }
+        }));
+    }
+
+    private void renderAiEvaluation(JSONObject body, String fallbackOriginalText) {
+        layoutAiResult.setVisibility(View.VISIBLE);
+        int s = body.optInt("score", 0);
+        tvAiScore.setText("Điểm: " + s + "/100");
+        tvAiScore.setTextColor(Color.parseColor(s >= 80 ? "#16A34A" : s >= 60 ? "#D97706" : "#DC2626"));
+
+        JSONArray grammarDetails = body.optJSONArray("grammarDetails");
+        JSONArray spellingDetails = body.optJSONArray("spellingDetails");
+        String correctedText = body.optString("correctedText", fallbackOriginalText);
+        lastCorrectedText = correctedText;
+
+        List<String> originals = new ArrayList<>();
+        List<String> corrections = new ArrayList<>();
+        collectTerms(grammarDetails, originals, corrections);
+        collectTerms(spellingDetails, originals, corrections);
+
+        tvAiOriginalMarked.setText(highlightTerms(
+                fallbackOriginalText, originals,
+                Color.parseColor("#DC2626"),
+                Color.parseColor("#FEE2E2"),
+                true, false));
+        tvAiCorrected.setText(highlightTerms(
+                correctedText, corrections,
+                Color.parseColor("#166534"),
+                Color.parseColor("#DCFCE7"),
+                false, true));
+        tvAiGrammarErrors.setText(formatDetailedErrors(
+                grammarDetails, body.optJSONArray("grammarErrors")));
+        tvAiSpellingErrors.setText(formatDetailedErrors(
+                spellingDetails, body.optJSONArray("spellingErrors")));
+        tvAiFeedbackVi.setText(body.optString("overallFeedbackVi", ""));
     }
 
     private void evaluateWithAi() {
@@ -157,36 +273,8 @@ public class WritingActivity extends AppCompatActivity {
                             if (isDestroyed() || isFinishing()) return;
                             btnAiEvaluate.setEnabled(true);
                             pbAiLoading.setVisibility(View.GONE);
-                            layoutAiResult.setVisibility(View.VISIBLE);
-
-                            int s = body.optInt("score", 0);
-                            tvAiScore.setText("Điểm: " + s + "/100");
-                            tvAiScore.setTextColor(Color.parseColor(s >= 80 ? "#16A34A" : s >= 60 ? "#D97706" : "#DC2626"));
-
-                            JSONArray grammarDetails = body.optJSONArray("grammarDetails");
-                            JSONArray spellingDetails = body.optJSONArray("spellingDetails");
-                            String correctedText = body.optString("correctedText", text);
-
-                            List<String> originals = new ArrayList<>();
-                            List<String> corrections = new ArrayList<>();
-                            collectTerms(grammarDetails, originals, corrections);
-                            collectTerms(spellingDetails, originals, corrections);
-
-                            tvAiOriginalMarked.setText(highlightTerms(
-                                    text, originals,
-                                    Color.parseColor("#DC2626"),
-                                    Color.parseColor("#FEE2E2"),
-                                    true, false));
-                            tvAiCorrected.setText(highlightTerms(
-                                    correctedText, corrections,
-                                    Color.parseColor("#166534"),
-                                    Color.parseColor("#DCFCE7"),
-                                    false, true));
-                            tvAiGrammarErrors.setText(formatDetailedErrors(
-                                    grammarDetails, body.optJSONArray("grammarErrors")));
-                            tvAiSpellingErrors.setText(formatDetailedErrors(
-                                    spellingDetails, body.optJSONArray("spellingErrors")));
-                            tvAiFeedbackVi.setText(body.optString("overallFeedbackVi", ""));
+                            renderAiEvaluation(body, text);
+                            loadWritingHistory();
                         });
                     }
 

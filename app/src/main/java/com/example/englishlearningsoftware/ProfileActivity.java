@@ -164,8 +164,7 @@ public class ProfileActivity extends AppCompatActivity {
             ProfileAvatar.bind(this, getIntent(), avatarPhoto, avatarView);
         }
         goalView.setText(ProfileStore.getGoal(this, getIntent()));
-        minutesView.setText(getString(R.string.profile_minutes_format,
-                ProfileStore.getMinutes(this, getIntent())));
+        minutesView.setText(ProfileStore.getMinutes(this, getIntent()) + " phút mỗi ngày");
 
         boolean isPreview = getIntent().getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false);
         if (!isPreview && SessionStore.isSignedIn(this)) {
@@ -285,7 +284,7 @@ public class ProfileActivity extends AppCompatActivity {
                         ProfileStore.save(ProfileActivity.this, getIntent(), displayName, goal, minutes);
                         nameView.setText(displayName);
                         goalView.setText(goal);
-                        minutesView.setText(getString(R.string.profile_minutes_format, minutes));
+                        minutesView.setText(minutes + " phút mỗi ngày");
                     }
                     if (!avatarUrl.isEmpty()) {
                         ProfileStore.setAvatarUrl(ProfileActivity.this, getIntent(), avatarUrl);
@@ -298,9 +297,9 @@ public class ProfileActivity extends AppCompatActivity {
                         int streak = stats.optInt("dayStreak", 0);
                         int words = stats.optInt("wordsLearned", 0);
                         int progress = stats.optInt("weeklyProgress", 0);
-                        ((TextView) findViewById(R.id.tvProfileStreak)).setText(streak + "\nDay streak");
-                        ((TextView) findViewById(R.id.tvProfileWords)).setText(words + "\nWords learned");
-                        ((TextView) findViewById(R.id.tvProfileProgress)).setText(progress + "%\nProgress");
+                        ((TextView) findViewById(R.id.tvProfileStreak)).setText(streak + "\nChuỗi ngày");
+                        ((TextView) findViewById(R.id.tvProfileWords)).setText(words + "\nTừ đã học");
+                        ((TextView) findViewById(R.id.tvProfileProgress)).setText(progress + "%\nTiến độ");
                         ((TextView) findViewById(R.id.tvProfileStatsNote)).setText("Đồng bộ trực tiếp từ AWS Cloud");
                     }
                 });

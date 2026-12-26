@@ -110,6 +110,14 @@ class BackendHelpersTest(unittest.TestCase):
         self.assertIn("yestrday", parsed["spellingErrors"][0])
         self.assertIn("yesterday", parsed["spellingErrors"][0])
 
+    def test_parse_flashcard_enrich_json(self):
+        raw = '```json\n{"type": "Noun", "meaning": "Sự kiên trì", "example": "Perseverance leads to success."}\n```'
+        res = handler.parse_flashcard_enrich_json(raw, "Perseverance")
+        self.assertEqual(res["word"], "Perseverance")
+        self.assertEqual(res["type"], "Noun")
+        self.assertEqual(res["meaning"], "Sự kiên trì")
+        self.assertEqual(res["example"], "Perseverance leads to success.")
+
 
 if __name__ == "__main__":
     unittest.main()

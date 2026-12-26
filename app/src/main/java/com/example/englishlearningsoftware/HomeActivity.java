@@ -11,6 +11,7 @@ import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -20,6 +21,8 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import org.json.JSONObject;
+
+import java.util.Calendar;
 
 public class HomeActivity extends AppCompatActivity {
     public static final String EXTRA_FIRST_NAME = "firstName";
@@ -60,17 +63,30 @@ public class HomeActivity extends AppCompatActivity {
                 view -> openIfInstalled("FlashcardActivity"));
         findViewById(R.id.btnViewAllVocab).setOnClickListener(
                 view -> openIfInstalled("FlashcardActivity"));
-        findViewById(R.id.cardTopicSport).setOnClickListener(
-                view -> openIfInstalled("FlashcardActivity"));
-        findViewById(R.id.cardTopicRestaurant).setOnClickListener(
-                view -> openIfInstalled("FlashcardActivity"));
+        findViewById(R.id.cardTopicSport).setOnClickListener(view -> {
+            Intent intent = new Intent(HomeActivity.this, FlashcardActivity.class);
+            intent.putExtras(getIntent());
+            intent.putExtra(FlashcardActivity.EXTRA_DECK_NAME, VocabularyDecks.DECK_PLAY_SPORT);
+            startActivity(intent);
+        });
+        findViewById(R.id.cardTopicRestaurant).setOnClickListener(view -> {
+            Intent intent = new Intent(HomeActivity.this, FlashcardActivity.class);
+            intent.putExtras(getIntent());
+            intent.putExtra(FlashcardActivity.EXTRA_DECK_NAME, VocabularyDecks.DECK_RESTAURANT);
+            startActivity(intent);
+        });
         findViewById(R.id.btnOpenCamera).setOnClickListener(
                 view -> openIfInstalled("ScannerActivity"));
 
         setupExercises(savedInstanceState);
 
-        findViewById(R.id.btnOpenPractice).setOnClickListener(
-                view -> openIfInstalled("QuizActivity", "PracticeActivity", "ExerciseActivity"));
+        findViewById(R.id.btnOpenPractice).setOnClickListener(view -> {
+            selectedSkill = "";
+            filterExercises();
+            ScrollView scroll = findViewById(R.id.homeScrollView);
+            View filters = findViewById(R.id.exerciseFilters);
+            scroll.post(() -> scroll.smoothScrollTo(0, Math.max(0, filters.getTop() - 32)));
+        });
 
         findViewById(R.id.cardWeeklyProgress).setOnClickListener(view -> {
             Intent intent = new Intent(HomeActivity.this, AnalyticsActivity.class);
@@ -110,6 +126,11 @@ public class HomeActivity extends AppCompatActivity {
                     ? getString(R.string.welcome_back)
                     : getString(R.string.welcome_name, name));
             syncProfileAndStatsFromCloud();
+        }
+        TextView greeting = findViewById(R.id.tvGreeting);
+        if (greeting != null) {
+            int hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+            greeting.setText(hour < 12 ? "Chào buổi sáng" : (hour < 18 ? "Chào buổi chiều" : "Chào buổi tối"));
         }
     }
 
@@ -162,6 +183,7 @@ public class HomeActivity extends AppCompatActivity {
                 intent -> intent.putExtra(WritingActivity.EXTRA_AI_MODE, false));
         setupExercise(R.id.btnOpenAiWriting, "Luyện viết câu AI", "Viết", "Chấm ngữ pháp & chính tả AI", WritingActivity.class,
                 intent -> intent.putExtra(WritingActivity.EXTRA_AI_MODE, true));
+        setupExercise(R.id.btnOpenSpeaking, "Luyện nói tiếng Anh", "Nói", "5 câu luyện phát âm", SpeakingActivity.class, null);
         skillFilters = new Button[]{findViewById(R.id.filterAll), findViewById(R.id.filterListening),
                 findViewById(R.id.filterSpeaking), findViewById(R.id.filterReading),
                 findViewById(R.id.filterWriting)};

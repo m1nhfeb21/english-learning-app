@@ -5,6 +5,7 @@ import android.content.DialogInterface;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.SystemClock;
+import android.speech.tts.TextToSpeech;
 import android.view.View;
 import android.widget.AdapterView;
 import android.widget.Button;
@@ -22,9 +23,14 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 public class FlashcardActivity extends AppCompatActivity {
+    public static final String EXTRA_DECK_NAME = "deck_name";
+    public static final String EXTRA_FOCUS_WORDS = "focus_words";
 
     private FlashcardDbHelper dbHelper;
 
@@ -49,6 +55,12 @@ public class FlashcardActivity extends AppCompatActivity {
     private Button btnOpenAnalytics;
     private Button btnCardForgot;
     private Button btnCardRemembered;
+    private Button btnSpeakCard;
+    private Button btnAiEnrichWord;
+    private TextToSpeech tts;
+    private boolean ttsReady;
+    private String activeDeckName;
+    private ArrayList<String> focusWords;
     private long cardShownAtMs;
     private final JSONArray pendingSessionItems = new JSONArray();
 
@@ -75,12 +87,21 @@ public class FlashcardActivity extends AppCompatActivity {
         cloudApi = new CloudApi();
         isCloudMode = !getIntent().getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false)
                 && SessionStore.isSignedIn(this);
+        activeDeckName = getIntent().getStringExtra(EXTRA_DECK_NAME);
+        focusWords = getIntent().getStringArrayListExtra(EXTRA_FOCUS_WORDS);
+
+        tts = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS) {
+                int res = tts.setLanguage(Locale.ENGLISH);
+                ttsReady = res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED;
+            }
+        });
 
         anhXaView();
 
         loadDataTuDatabase();
 
-        if (isCloudMode) {
+        if (isCloudMode && activeDeckName == null && (focusWords == null || focusWords.isEmpty())) {
             syncFlashcardsFromCloud();
         }
 
@@ -139,6 +160,16 @@ public class FlashcardActivity extends AppCompatActivity {
         btnOpenAnalytics = findViewById(R.id.btnOpenAnalytics);
         btnCardForgot = findViewById(R.id.btnCardForgot);
         btnCardRemembered = findViewById(R.id.btnCardRemembered);
+        btnSpeakCard = findViewById(R.id.btnSpeakCard);
+        btnAiEnrichWord = findViewById(R.id.btnAiEnrichWord);
+
+        btnSpeakCard.setOnClickListener(v -> {
+            if (ttsReady && !flashcardList.isEmpty() && currentIndex < flashcardList.size()) {
+                tts.speak(flashcardList.get(currentIndex).getWord(), TextToSpeech.QUEUE_FLUSH, null, "flashcard_word");
+            }
+        });
+
+        btnAiEnrichWord.setOnClickListener(v -> enrichWordWithAi());
 
         btnOpenAnalytics.setOnClickListener(v -> {
             btnOpenAnalytics.setEnabled(false);
@@ -162,7 +193,31 @@ public class FlashcardActivity extends AppCompatActivity {
 
     private void loadDataTuDatabase() {
         flashcardList.clear();
-        flashcardList.addAll(dbHelper.getAllFlashcards());
+        if (activeDeckName != null && !activeDeckName.isEmpty()) {
+            flashcardList.addAll(VocabularyDecks.getDeck(activeDeckName));
+        } else if (focusWords != null && !focusWords.isEmpty()) {
+            Set<String> target = new HashSet<>();
+            for (String w : focusWords) {
+                target.add(w.trim().toLowerCase(Locale.ROOT));
+            }
+            for (Flashcard card : dbHelper.getAllFlashcards()) {
+                if (card.getWord() != null && target.contains(card.getWord().trim().toLowerCase(Locale.ROOT))) {
+                    flashcardList.add(card);
+                }
+            }
+            if (flashcardList.isEmpty()) {
+                for (Flashcard card : VocabularyDecks.allCuratedWords()) {
+                    if (card.getWord() != null && target.contains(card.getWord().trim().toLowerCase(Locale.ROOT))) {
+                        flashcardList.add(card);
+                    }
+                }
+            }
+            if (flashcardList.isEmpty()) {
+                flashcardList.addAll(dbHelper.getAllFlashcards());
+            }
+        } else {
+            flashcardList.addAll(dbHelper.getAllFlashcards());
+        }
 
         if (adapter == null) {
             adapter = new FlashcardAdapter(this, R.layout.item_flashcard, flashcardList);
@@ -268,6 +323,53 @@ public class FlashcardActivity extends AppCompatActivity {
     protected void onStop() {
         flushPracticeSession(null);
         super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (tts != null) {
+            tts.stop();
+            tts.shutdown();
+        }
+        super.onDestroy();
+    }
+
+    private void enrichWordWithAi() {
+        if (!isCloudMode) {
+            Toast.makeText(this, "Vui lòng đăng nhập AWS để dùng AI điền tự động.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        String word = etNewWord.getText().toString().trim();
+        if (word.isEmpty()) {
+            Toast.makeText(this, "Hãy nhập từ tiếng Anh trước.", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        btnAiEnrichWord.setEnabled(false);
+        btnAiEnrichWord.setText("Đang tra cứu bằng AI…");
+        SessionStore.withFreshToken(this, idToken -> cloudApi.enrichFlashcard(idToken, word,
+                new CloudApi.JsonCallback() {
+                    @Override
+                    public void onSuccess(JSONObject body) {
+                        runOnUiThread(() -> {
+                            if (isDestroyed() || isFinishing()) return;
+                            btnAiEnrichWord.setEnabled(true);
+                            btnAiEnrichWord.setText("✨ AI điền tự động (loại từ, nghĩa, ví dụ)");
+                            etNewType.setText(body.optString("type", ""));
+                            etNewMeaning.setText(body.optString("meaning", ""));
+                            etNewExample.setText(body.optString("example", ""));
+                        });
+                    }
+
+                    @Override
+                    public void onError(int code, String message) {
+                        runOnUiThread(() -> {
+                            if (isDestroyed() || isFinishing()) return;
+                            btnAiEnrichWord.setEnabled(true);
+                            btnAiEnrichWord.setText("✨ AI điền tự động (loại từ, nghĩa, ví dụ)");
+                            Toast.makeText(FlashcardActivity.this, "Lỗi AI: " + message, Toast.LENGTH_SHORT).show();
+                        });
+                    }
+                }));
     }
 
     private void xuLyLatThe() {

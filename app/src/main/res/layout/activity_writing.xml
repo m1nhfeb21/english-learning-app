@@ -281,7 +281,7 @@
                         android:paddingStart="12dp"
                         android:paddingEnd="12dp"
                         android:text="Xem gợi ý"
-                        android:textColor="#FFFFFF"
+                        android:textColor="#374151"
                         android:textSize="12sp" />
                 </LinearLayout>
 
@@ -447,14 +447,36 @@
                     android:textColor="#374151"
                     android:textSize="14sp" />
 
-                <TextView
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:text="Câu gợi ý đã sửa:"
-                    android:textColor="#111827"
-                    android:textSize="13sp"
-                    android:textStyle="bold" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Câu gợi ý đã sửa:"
+                        android:textColor="#111827"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnSpeakCorrected"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:background="@drawable/bg_btn_outline"
+                        android:minWidth="0dp"
+                        android:paddingStart="10dp"
+                        android:paddingEnd="10dp"
+                        android:text="🔊 Nghe mẫu"
+                        android:textAllCaps="false"
+                        android:textColor="#374151"
+                        android:textSize="11sp"
+                        app:backgroundTint="@null" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/tvAiCorrected"
@@ -517,6 +539,32 @@
                     android:layout_marginTop="4dp"
                     android:textColor="#374151"
                     android:textSize="13sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/layoutWritingHistoryCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="18dp"
+                android:background="@drawable/bg_white_card"
+                android:elevation="2dp"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Lịch sử bài viết gần đây"
+                    android:textColor="#111827"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:id="@+id/layoutWritingHistoryList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="vertical" />
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

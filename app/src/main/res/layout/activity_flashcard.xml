@@ -118,10 +118,24 @@
                 android:textColor="#B5162B"
                 android:textSize="14sp"
                 android:textStyle="italic" />
+            <Button
+                android:id="@+id/btnSpeakCard"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_btn_outline"
+                android:minWidth="0dp"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp"
+                android:text="🔊 Nghe phát âm"
+                android:textAllCaps="false"
+                android:textColor="#374151"
+                android:textSize="12sp"
+                app:backgroundTint="@null" />
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
+                android:layout_marginTop="12dp"
                 android:text="Chạm vào thẻ để xem nghĩa"
                 android:textColor="#656B75"
                 android:textSize="12sp" />
@@ -329,6 +343,18 @@
             android:textColor="#151922"
             android:textColorHint="#656B75"
             android:textSize="13sp" />
+        <Button
+            android:id="@+id/btnAiEnrichWord"
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_btn_outline"
+            android:text="✨ AI điền tự động (loại từ, nghĩa, ví dụ)"
+            android:textAllCaps="false"
+            android:textColor="#8F1D2C"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            app:backgroundTint="@null" />
         <Button
             android:id="@+id/btnSaveWord"
             android:layout_width="match_parent"

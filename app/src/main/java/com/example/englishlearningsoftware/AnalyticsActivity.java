@@ -1,9 +1,11 @@
 package com.example.englishlearningsoftware;
 
+import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -15,7 +17,10 @@ import androidx.core.view.WindowInsetsCompat;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.Set;
 
 public class AnalyticsActivity extends AppCompatActivity {
     private TextView tvStatus;
@@ -24,6 +29,8 @@ public class AnalyticsActivity extends AppCompatActivity {
     private TextView tvAvgTime;
     private LinearLayout layoutMostMissed;
     private LinearLayout layoutSlowestWords;
+    private Button btnPracticeWeakWords;
+    private final ArrayList<String> weakWords = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -36,6 +43,14 @@ public class AnalyticsActivity extends AppCompatActivity {
         tvAvgTime = findViewById(R.id.tvAnalyticsAvgTime);
         layoutMostMissed = findViewById(R.id.layoutMostMissed);
         layoutSlowestWords = findViewById(R.id.layoutSlowestWords);
+        btnPracticeWeakWords = findViewById(R.id.btnPracticeWeakWords);
+
+        btnPracticeWeakWords.setOnClickListener(v -> {
+            Intent intent = new Intent(this, FlashcardActivity.class);
+            intent.putExtras(getIntent());
+            intent.putStringArrayListExtra(FlashcardActivity.EXTRA_FOCUS_WORDS, weakWords);
+            startActivity(intent);
+        });
 
         findViewById(R.id.btnAnalyticsBack).setOnClickListener(v -> finish());
 
@@ -75,8 +90,31 @@ public class AnalyticsActivity extends AppCompatActivity {
                     tvAvgTime.setText(String.format(Locale.US, "%.1fs", avgDecisionMs / 1000.0));
                     tvStatus.setText("Tổng hợp từ " + totalSessions + " phiên (" + totalReviews + " lượt ôn thẻ).");
 
-                    renderMissedList(body.optJSONArray("mostMissedWords"));
-                    renderSlowestList(body.optJSONArray("slowestWords"));
+                    JSONArray missed = body.optJSONArray("mostMissedWords");
+                    JSONArray slowest = body.optJSONArray("slowestWords");
+                    renderMissedList(missed);
+                    renderSlowestList(slowest);
+
+                    Set<String> uniqueWeak = new LinkedHashSet<>();
+                    if (missed != null) {
+                        for (int i = 0; i < missed.length() && uniqueWeak.size() < 10; i++) {
+                            JSONObject o = missed.optJSONObject(i);
+                            if (o != null && !o.optString("word", "").isEmpty()) {
+                                uniqueWeak.add(o.optString("word"));
+                            }
+                        }
+                    }
+                    if (slowest != null) {
+                        for (int i = 0; i < slowest.length() && uniqueWeak.size() < 10; i++) {
+                            JSONObject o = slowest.optJSONObject(i);
+                            if (o != null && !o.optString("word", "").isEmpty()) {
+                                uniqueWeak.add(o.optString("word"));
+                            }
+                        }
+                    }
+                    weakWords.clear();
+                    weakWords.addAll(uniqueWeak);
+                    btnPracticeWeakWords.setVisibility(weakWords.isEmpty() ? View.GONE : View.VISIBLE);
                 });
             }
 

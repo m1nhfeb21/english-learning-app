@@ -240,6 +240,19 @@ public class CloudApi {
         return enqueueJson(request, callback);
     }
 
+    public Call enrichFlashcard(String idToken, String word, JsonCallback callback) {
+        try {
+            JSONObject payload = new JSONObject().put("word", word);
+            Request request = authBuilder("flashcards/enrich", idToken)
+                    .post(RequestBody.create(payload.toString(), JSON))
+                    .build();
+            return enqueueJson(request, callback);
+        } catch (JSONException e) {
+            callback.onError(0, "Không thể tạo yêu cầu điền tự động.");
+            return null;
+        }
+    }
+
     public Call getStreaks(String idToken, JsonCallback callback) {
         Request request = authBuilder("streaks", idToken).get().build();
         return enqueueJson(request, callback);

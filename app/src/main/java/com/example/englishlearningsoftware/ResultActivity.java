@@ -26,6 +26,7 @@ public class ResultActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_result);
+        EdgeToEdgeHelper.apply(findViewById(R.id.resultRoot));
 
         Intent in      = getIntent();
         String type    = in.getStringExtra(EXTRA_TYPE);
@@ -205,6 +206,7 @@ public class ResultActivity extends AppCompatActivity {
             case "Luyện Viết": return WritingActivity.class;
             case "Trắc Nghiệm": return QuizActivity.class;
             case "Điền Từ":    return FillBlankActivity.class;
+            case "Luyện Nói":  return SpeakingActivity.class;
             default:           return null;
         }
     }

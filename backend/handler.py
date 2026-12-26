@@ -71,10 +71,12 @@ ALLOWED_EXERCISE_TYPES = {
     "FillBlank",
     "Listening",
     "Writing",
+    "Speaking",
     "Trắc Nghiệm",
     "Điền Từ",
     "Luyện Nghe",
     "Luyện Viết",
+    "Luyện Nói",
 }
 
 MAX_WEEKLY_SESSIONS = 7
@@ -527,6 +529,101 @@ def _call_9router_evaluate(prompt_topic: str, user_text: str) -> dict[str, Any]:
     if not raw_text:
         raise ValueError("LLM returned empty text")
     return parse_llm_evaluation_json(raw_text, fallback_text=user_text)
+
+
+def parse_flashcard_enrich_json(raw_text: str, word: str) -> dict[str, str]:
+    cleaned = raw_text.strip()
+    fence_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, flags=re.DOTALL)
+    candidate = fence_match.group(1) if fence_match else cleaned
+    if not candidate.startswith("{"):
+        start = candidate.find("{")
+        end = candidate.rfind("}")
+        if start >= 0 and end > start:
+            candidate = candidate[start : end + 1]
+    parsed = json.loads(candidate)
+    if not isinstance(parsed, dict):
+        raise ValueError("LLM output JSON is not an object")
+    word_type = str(parsed.get("type", "")).strip()[:40]
+    meaning = str(parsed.get("meaning", "")).strip()[:300]
+    example = str(parsed.get("example", "")).strip()[:500]
+    if not meaning:
+        raise ValueError("Missing meaning in LLM response")
+    return {
+        "word": word,
+        "type": word_type,
+        "meaning": meaning,
+        "example": example,
+    }
+
+
+def _call_9router_enrich(word: str) -> dict[str, str]:
+    api_key = _get_llm_api_key()
+    instructions = (
+        "Bạn là từ điển Anh-Việt cho người học tiếng Anh. "
+        "Hãy trả về DUY NHẤT JSON hợp lệ với đúng 3 khóa: "
+        "{\"type\": \"Noun/Verb/Adjective/Adverb/Phrase\", "
+        "\"meaning\": \"nghĩa tiếng Việt ngắn gọn, dễ hiểu\", "
+        "\"example\": \"1 câu ví dụ tiếng Anh tự nhiên có dùng từ này\"}."
+    )
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "User-Agent": "english-learning-backend/1.0",
+    }
+    responses_payload = {
+        "model": LLM_MODEL,
+        "instructions": instructions,
+        "input": f"Từ vựng: {word}",
+        "max_output_tokens": 500,
+    }
+    req = urllib.request.Request(
+        f"{LLM_BASE_URL}/responses",
+        data=json.dumps(responses_payload).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            raw_json = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        if exc.code not in (404, 405):
+            raise
+        chat_payload = {
+            "model": LLM_MODEL,
+            "messages": [
+                {"role": "system", "content": instructions},
+                {"role": "user", "content": f"Từ vựng: {word}"},
+            ],
+            "max_tokens": 500,
+        }
+        chat_req = urllib.request.Request(
+            f"{LLM_BASE_URL}/chat/completions",
+            data=json.dumps(chat_payload).encode("utf-8"),
+            headers=headers,
+            method="POST",
+        )
+        with urllib.request.urlopen(chat_req, timeout=20) as resp:
+            raw_json = json.loads(resp.read().decode("utf-8"))
+
+    raw_text = _extract_responses_text(raw_json)
+    if not raw_text:
+        raise ValueError("LLM returned empty text")
+    return parse_flashcard_enrich_json(raw_text, word)
+
+
+def _handle_enrich_flashcard(body: dict[str, Any]) -> dict[str, Any]:
+    word = str(body.get("word", "")).strip()
+    if not word or len(word) > 60:
+        return _response(400, {"error": "word must be between 1 and 60 characters"})
+    try:
+        result = _call_9router_enrich(word)
+    except urllib.error.HTTPError as exc:
+        logger.exception("9router HTTP error on enrich code=%s", exc.code)
+        return _response(502, {"error": f"AI service returned HTTP {exc.code}"})
+    except Exception:
+        logger.exception("Failed to enrich flashcard with 9router")
+        return _response(502, {"error": "AI auto-fill failed. Please try again."})
+    return _response(200, result)
 
 
 # ---------------------------------------------------------------------------
@@ -1196,6 +1293,11 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
             if body is None:
                 return _response(400, {"error": "Invalid JSON body"})
             return _handle_create_flashcard(sub, body)
+        if route_key == "POST /flashcards/enrich":
+            body = _parse_json_body(event)
+            if body is None:
+                return _response(400, {"error": "Invalid JSON body"})
+            return _handle_enrich_flashcard(body)
         if route_key == "DELETE /flashcards/{id}":
             path_params = event.get("pathParameters") or {}
             card_id = str(path_params.get("id", ""))
