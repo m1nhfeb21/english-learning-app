@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/writingRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -84,7 +85,8 @@
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textSize="13sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            app:backgroundTint="@null" />
 
         <Button
             android:id="@+id/btnModeAi"
@@ -97,7 +99,8 @@
             android:textAllCaps="false"
             android:textColor="#374151"
             android:textSize="13sp"
-            android:textStyle="bold" />
+            android:textStyle="bold"
+            app:backgroundTint="@null" />
     </LinearLayout>
 
     <ScrollView
@@ -330,7 +333,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Đề luyện viết AI (GPT-5.6)"
+                        android:text="Đề luyện viết AI"
                         android:textColor="#111827"
                         android:textSize="14sp"
                         android:textStyle="bold" />
@@ -346,7 +349,8 @@
                         android:text="Đổi đề"
                         android:textAllCaps="false"
                         android:textColor="#374151"
-                        android:textSize="12sp" />
+                        android:textSize="12sp"
+                        app:backgroundTint="@null" />
                 </LinearLayout>
 
                 <TextView
@@ -392,7 +396,8 @@
                     android:textAllCaps="false"
                     android:textColor="#FFFFFF"
                     android:textSize="14sp"
-                    android:textStyle="bold" />
+                    android:textStyle="bold"
+                    app:backgroundTint="@null" />
 
                 <ProgressBar
                     android:id="@+id/pbAiLoading"
