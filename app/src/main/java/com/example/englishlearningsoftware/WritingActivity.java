@@ -20,6 +20,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 public class WritingActivity extends AppCompatActivity {
+    public static final String EXTRA_AI_MODE = "ai_mode";
 
     private static final String[][] QUESTIONS = {
         {"Từ vựng",        "vocabulary",    "danh từ",      "She has a large ___ of English words."},
@@ -107,6 +108,7 @@ public class WritingActivity extends AppCompatActivity {
             layoutAiResult.setVisibility(View.GONE);
         });
         btnAiEvaluate.setOnClickListener(v -> evaluateWithAi());
+        setAiMode(getIntent().getBooleanExtra(EXTRA_AI_MODE, false));
     }
 
     private void setAiMode(boolean aiMode) {

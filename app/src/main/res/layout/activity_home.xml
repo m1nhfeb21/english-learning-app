@@ -396,6 +396,7 @@
                 <include android:id="@+id/btnOpenListening" layout="@layout/item_home_exercise" />
                 <include android:id="@+id/btnOpenFillBlank" layout="@layout/item_home_exercise" />
                 <include android:id="@+id/btnOpenWriting" layout="@layout/item_home_exercise" />
+                <include android:id="@+id/btnOpenAiWriting" layout="@layout/item_home_exercise" />
             </LinearLayout>
 
             <TextView

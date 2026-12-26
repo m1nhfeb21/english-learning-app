@@ -152,10 +152,13 @@ public class HomeActivity extends AppCompatActivity {
         // Keep the filter list aligned with the implemented exercise screens.
         exerciseList = findViewById(R.id.exerciseList);
         exerciseSearch = findViewById(R.id.etExerciseSearch);
-        setupExercise(R.id.btnOpenQuiz, "Trắc nghiệm từ vựng", "Đọc", QuizActivity.class);
-        setupExercise(R.id.btnOpenListening, "Nghe và chọn từ", "Nghe", ListeningActivity.class);
-        setupExercise(R.id.btnOpenFillBlank, "Điền từ vào câu", "Đọc", FillBlankActivity.class);
-        setupExercise(R.id.btnOpenWriting, "Viết từ tiếng Anh", "Viết", WritingActivity.class);
+        setupExercise(R.id.btnOpenQuiz, "Trắc nghiệm từ vựng", "Đọc", "5 câu hỏi", QuizActivity.class, null);
+        setupExercise(R.id.btnOpenListening, "Nghe và chọn từ", "Nghe", "5 câu hỏi", ListeningActivity.class, null);
+        setupExercise(R.id.btnOpenFillBlank, "Điền từ vào câu", "Đọc", "5 câu hỏi", FillBlankActivity.class, null);
+        setupExercise(R.id.btnOpenWriting, "Viết từ tiếng Anh", "Viết", "5 câu hỏi", WritingActivity.class,
+                intent -> intent.putExtra(WritingActivity.EXTRA_AI_MODE, false));
+        setupExercise(R.id.btnOpenAiWriting, "Luyện viết câu AI", "Viết", "Chấm ngữ pháp & chính tả AI", WritingActivity.class,
+                intent -> intent.putExtra(WritingActivity.EXTRA_AI_MODE, true));
         skillFilters = new Button[]{findViewById(R.id.filterAll), findViewById(R.id.filterListening),
                 findViewById(R.id.filterSpeaking), findViewById(R.id.filterReading),
                 findViewById(R.id.filterWriting)};
@@ -178,13 +181,21 @@ public class HomeActivity extends AppCompatActivity {
         filterExercises();
     }
 
-    private void setupExercise(int id, String title, String skill, Class<?> activityClass) {
+    private void setupExercise(int id, String title, String skill, String subtitle,
+                               Class<?> activityClass,
+                               java.util.function.Consumer<Intent> customizer) {
         View card = findViewById(id);
         card.setTag(skill);
         ((TextView) card.findViewById(R.id.exerciseTitle)).setText(title);
         ((TextView) card.findViewById(R.id.exerciseSkill)).setText(skill);
-        View.OnClickListener start = view -> startActivity(
-                new Intent(this, activityClass).putExtras(getIntent()));
+        ((TextView) card.findViewById(R.id.exerciseSubtitle)).setText(subtitle);
+        View.OnClickListener start = view -> {
+            Intent target = new Intent(this, activityClass).putExtras(getIntent());
+            if (customizer != null) {
+                customizer.accept(target);
+            }
+            startActivity(target);
+        };
         card.setOnClickListener(start);
         card.setFocusable(true);
         View button = card.findViewById(R.id.btnStartExercise);
