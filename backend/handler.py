@@ -356,31 +356,53 @@ def compute_streak_summary(day_items: list[dict[str, Any]], today: date) -> dict
     }
 
 
-def _normalize_error_list(raw: Any) -> list[str]:
+def _normalize_error_details(raw: Any) -> list[dict[str, str]]:
     if not isinstance(raw, list):
         return []
-    out: list[str] = []
+    out: list[dict[str, str]] = []
     for item in raw[:12]:
-        if isinstance(item, str):
-            text = item.strip()
-            if text:
-                out.append(text)
-        elif isinstance(item, dict):
-            parts = []
+        if isinstance(item, dict):
+            original = ""
+            correction = ""
+            explanation = ""
             for k in ("original", "word", "error", "mistake"):
                 if item.get(k):
-                    parts.append(str(item[k]).strip())
+                    original = str(item[k]).strip()
                     break
             for k in ("correction", "fix", "suggested"):
                 if item.get(k):
-                    parts.append(f"→ {str(item[k]).strip()}")
+                    correction = str(item[k]).strip()
                     break
             for k in ("explanationVi", "explanation", "reason"):
                 if item.get(k):
-                    parts.append(f"({str(item[k]).strip()})")
+                    explanation = str(item[k]).strip()
                     break
-            if parts:
-                out.append(" ".join(parts))
+            if original or correction or explanation:
+                out.append(
+                    {
+                        "original": original,
+                        "correction": correction,
+                        "explanationVi": explanation,
+                    }
+                )
+        elif isinstance(item, str):
+            text = item.strip()
+            if text:
+                out.append({"original": "", "correction": "", "explanationVi": text})
+    return out
+
+
+def _format_error_strings(details: list[dict[str, str]]) -> list[str]:
+    out: list[str] = []
+    for d in details:
+        original = d.get("original", "")
+        correction = d.get("correction", "")
+        explanation = d.get("explanationVi", "")
+        if original and correction:
+            base = f"\"{original}\" → \"{correction}\""
+            out.append(f"{base}: {explanation}" if explanation else base)
+        elif explanation:
+            out.append(explanation)
     return out
 
 
@@ -405,8 +427,10 @@ def parse_llm_evaluation_json(raw_text: str, fallback_text: str = "") -> dict[st
     score = max(0, min(100, score))
 
     corrected = str(parsed.get("correctedText", "")).strip() or fallback_text
-    grammar_errors = _normalize_error_list(parsed.get("grammarErrors"))
-    spelling_errors = _normalize_error_list(parsed.get("spellingErrors"))
+    grammar_details = _normalize_error_details(parsed.get("grammarErrors"))
+    spelling_details = _normalize_error_details(parsed.get("spellingErrors"))
+    grammar_errors = _format_error_strings(grammar_details)
+    spelling_errors = _format_error_strings(spelling_details)
     feedback_vi = str(parsed.get("overallFeedbackVi", "")).strip()
     if not feedback_vi:
         feedback_vi = "AI đã kiểm tra bài viết của bạn."
@@ -414,6 +438,8 @@ def parse_llm_evaluation_json(raw_text: str, fallback_text: str = "") -> dict[st
     return {
         "score": score,
         "correctedText": corrected,
+        "grammarDetails": grammar_details,
+        "spellingDetails": spelling_details,
         "grammarErrors": grammar_errors,
         "spellingErrors": spelling_errors,
         "overallFeedbackVi": feedback_vi,
@@ -445,14 +471,15 @@ def _extract_responses_text(data: dict[str, Any]) -> str:
 def _call_9router_evaluate(prompt_topic: str, user_text: str) -> dict[str, Any]:
     api_key = _get_llm_api_key()
     instructions = (
-        "You are an expert English teacher for Vietnamese learners. "
-        "Evaluate the learner's English writing for grammar and spelling. "
-        "Return ONLY valid JSON with these exact keys: "
-        "{\"score\": integer from 0 to 100, "
-        "\"correctedText\": corrected English text string, "
-        "\"grammarErrors\": array of short strings explaining each grammar fix, "
-        "\"spellingErrors\": array of short strings explaining each spelling fix, "
-        "\"overallFeedbackVi\": concise encouraging feedback in Vietnamese}."
+        "Bạn là giáo viên tiếng Anh chuyên sửa bài cho học viên Việt Nam. "
+        "Hãy đánh giá lỗi ngữ pháp và lỗi chính tả của đoạn viết tiếng Anh. "
+        "BẮT BUỘC trả về DUY NHẤT JSON hợp lệ với đúng cấu trúc sau: "
+        "{\"score\": số nguyên 0-100, "
+        "\"correctedText\": \"đoạn tiếng Anh đã sửa hoàn chỉnh\", "
+        "\"grammarErrors\": [{\"original\": \"từ/cụm sai đúng như trong bài gốc\", \"correction\": \"từ/cụm đúng trong bài đã sửa\", \"explanationVi\": \"giải thích ngắn gọn HOÀN TOÀN BẰNG TIẾNG VIỆT\"}], "
+        "\"spellingErrors\": [{\"original\": \"từ sai chính tả đúng như trong bài gốc\", \"correction\": \"từ viết đúng trong bài đã sửa\", \"explanationVi\": \"giải thích ngắn gọn HOÀN TOÀN BẰNG TIẾNG VIỆT\"}], "
+        "\"overallFeedbackVi\": \"nhận xét khích lệ ngắn gọn bằng tiếng Việt\"}. "
+        "QUY TẮC BẮT BUỘC: Mọi explanationVi và overallFeedbackVi PHẢI viết bằng tiếng Việt tự nhiên, KHÔNG viết câu giải thích bằng tiếng Anh (chỉ để từ tiếng Anh trong ngoặc kép để đối chiếu)."
     )
     user_message = f"Prompt topic: {prompt_topic or 'Free writing'}\nLearner writing:\n{user_text}"
     headers = {
@@ -971,6 +998,8 @@ def _format_writing_review(item: dict[str, Any]) -> dict[str, Any]:
         "userText": item.get("userText", ""),
         "score": int(item.get("score", 0)),
         "correctedText": item.get("correctedText", ""),
+        "grammarDetails": item.get("grammarDetails", []),
+        "spellingDetails": item.get("spellingDetails", []),
         "grammarErrors": item.get("grammarErrors", []),
         "spellingErrors": item.get("spellingErrors", []),
         "overallFeedbackVi": item.get("overallFeedbackVi", ""),
@@ -1007,6 +1036,8 @@ def _handle_evaluate_writing(sub: str, body: dict[str, Any]) -> dict[str, Any]:
         "userText": user_text,
         "score": evaluation["score"],
         "correctedText": evaluation["correctedText"],
+        "grammarDetails": evaluation["grammarDetails"],
+        "spellingDetails": evaluation["spellingDetails"],
         "grammarErrors": evaluation["grammarErrors"],
         "spellingErrors": evaluation["spellingErrors"],
         "overallFeedbackVi": evaluation["overallFeedbackVi"],

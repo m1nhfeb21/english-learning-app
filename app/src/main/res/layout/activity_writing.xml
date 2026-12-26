@@ -433,6 +433,24 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
+                    android:text="Bài làm của bạn (đánh dấu lỗi):"
+                    android:textColor="#111827"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvAiOriginalMarked"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:lineSpacingMultiplier="1.35"
+                    android:textColor="#374151"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
                     android:text="Câu gợi ý đã sửa:"
                     android:textColor="#111827"
                     android:textSize="13sp"
@@ -443,6 +461,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
+                    android:lineSpacingMultiplier="1.35"
                     android:textColor="#166534"
                     android:textSize="14sp" />
 
@@ -460,7 +479,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:textColor="#B91C1C"
+                    android:lineSpacingMultiplier="1.35"
+                    android:textColor="#374151"
                     android:textSize="13sp" />
 
                 <TextView
@@ -477,7 +497,8 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:textColor="#B45309"
+                    android:lineSpacingMultiplier="1.35"
+                    android:textColor="#374151"
                     android:textSize="13sp" />
 
                 <TextView

@@ -92,17 +92,23 @@ class BackendHelpersTest(unittest.TestCase):
         {
           "score": 120,
           "correctedText": "He went to school yesterday.",
-          "grammarErrors": ["go -> went (past tense)"],
-          "spellingErrors": [{"word": "yestrday", "correction": "yesterday", "explanationVi": "sai chính tả"}],
+          "grammarErrors": [{"original": "go", "correction": "went", "explanationVi": "Dùng thì quá khứ đơn với yesterday."}],
+          "spellingErrors": [{"original": "yestrday", "correction": "yesterday", "explanationVi": "Thiếu chữ e trong từ."}],
           "overallFeedbackVi": "Cần chú ý thì quá khứ đơn."
         }
         ```"""
         parsed = handler.parse_llm_evaluation_json(raw)
         self.assertEqual(parsed["score"], 100)
         self.assertEqual(parsed["correctedText"], "He went to school yesterday.")
-        self.assertEqual(len(parsed["grammarErrors"]), 1)
-        self.assertEqual(len(parsed["spellingErrors"]), 1)
+        self.assertEqual(len(parsed["grammarDetails"]), 1)
+        self.assertEqual(parsed["grammarDetails"][0]["original"], "go")
+        self.assertEqual(parsed["grammarDetails"][0]["correction"], "went")
+        self.assertEqual(parsed["grammarDetails"][0]["explanationVi"], "Dùng thì quá khứ đơn với yesterday.")
+        self.assertEqual(len(parsed["spellingDetails"]), 1)
+        self.assertEqual(parsed["spellingDetails"][0]["original"], "yestrday")
+        self.assertEqual(parsed["spellingDetails"][0]["correction"], "yesterday")
         self.assertIn("yestrday", parsed["spellingErrors"][0])
+        self.assertIn("yesterday", parsed["spellingErrors"][0])
 
 
 if __name__ == "__main__":
