@@ -42,6 +42,7 @@ public class ProfileActivity extends AppCompatActivity {
     private SwitchCompat switchDailyReminder;
     private Button btnReminderTime;
     private boolean updatingReminderUi;
+    private boolean pendingTestNotification;
     private ActivityResultLauncher<String> notificationPermissionLauncher;
 
     @Override
@@ -62,6 +63,16 @@ public class ProfileActivity extends AppCompatActivity {
 
         notificationPermissionLauncher = registerForActivityResult(
                 new ActivityResultContracts.RequestPermission(), granted -> {
+                    if (pendingTestNotification) {
+                        pendingTestNotification = false;
+                        if (granted) {
+                            sendTestNotification();
+                        } else {
+                            Toast.makeText(this, "Cần cấp quyền thông báo để gửi thử.",
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                        return;
+                    }
                     if (granted) {
                         saveReminderSetting(true,
                                 DailyReminderScheduler.getHour(this),
@@ -99,6 +110,17 @@ public class ProfileActivity extends AppCompatActivity {
             new TimePickerDialog(this, (picker, hourOfDay, minute) -> {
                 saveReminderSetting(switchDailyReminder.isChecked(), hourOfDay, minute);
             }, curHour, curMinute, true).show();
+        });
+
+        findViewById(R.id.btnTestReminder).setOnClickListener(view -> {
+            if (Build.VERSION.SDK_INT >= 33
+                    && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                    != PackageManager.PERMISSION_GRANTED) {
+                pendingTestNotification = true;
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+                return;
+            }
+            sendTestNotification();
         });
 
         ActivityResultLauncher<String[]> avatarPicker = registerForActivityResult(
@@ -159,12 +181,18 @@ public class ProfileActivity extends AppCompatActivity {
         btnReminderTime.setText(String.format(Locale.US, "Giờ nhắc: %02d:%02d", hour, minute));
     }
 
+    private void sendTestNotification() {
+        new ReminderReceiver().onReceive(this, new Intent(this, ReminderReceiver.class));
+        Toast.makeText(this, "Đã gửi thông báo thử! Kéo thanh trạng thái xuống để xem.",
+                Toast.LENGTH_SHORT).show();
+    }
+
     private void saveReminderSetting(boolean enabled, int hour, int minute) {
         DailyReminderScheduler.save(this, enabled, hour, minute);
         updateReminderViews(enabled, hour, minute);
         boolean isPreview = getIntent().getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false);
         if (!isPreview && SessionStore.isSignedIn(this)) {
-            new CloudApi().updateReminder(SessionStore.getIdToken(this),
+            SessionStore.withFreshToken(this, idToken -> new CloudApi().updateReminder(idToken,
                     enabled, hour, minute, "Asia/Ho_Chi_Minh",
                     new CloudApi.JsonCallback() {
                         @Override
@@ -181,7 +209,7 @@ public class ProfileActivity extends AppCompatActivity {
                         @Override
                         public void onError(int code, String message) {
                         }
-                    });
+                    }));
         } else {
             Toast.makeText(this,
                     enabled ? "Đã đặt lịch nhắc học trên thiết bị." : "Đã tắt nhắc học.",
@@ -190,7 +218,7 @@ public class ProfileActivity extends AppCompatActivity {
     }
 
     private void refreshStreaksFromCloud() {
-        new CloudApi().getStreaks(SessionStore.getIdToken(this), new CloudApi.JsonCallback() {
+        SessionStore.withFreshToken(this, idToken -> new CloudApi().getStreaks(idToken, new CloudApi.JsonCallback() {
             @Override
             public void onSuccess(JSONObject body) {
                 runOnUiThread(() -> {
@@ -215,7 +243,7 @@ public class ProfileActivity extends AppCompatActivity {
             @Override
             public void onError(int code, String message) {
             }
-        });
+        }));
     }
 
     private void renderStreakDays(JSONArray days) {
@@ -244,7 +272,7 @@ public class ProfileActivity extends AppCompatActivity {
     }
 
     private void refreshFromCloud() {
-        new CloudApi().getMe(SessionStore.getIdToken(this), new CloudApi.JsonCallback() {
+        SessionStore.withFreshToken(this, idToken -> new CloudApi().getMe(idToken, new CloudApi.JsonCallback() {
             @Override
             public void onSuccess(JSONObject body) {
                 runOnUiThread(() -> {
@@ -281,6 +309,6 @@ public class ProfileActivity extends AppCompatActivity {
             @Override
             public void onError(int code, String message) {
             }
-        });
+        }));
     }
 }

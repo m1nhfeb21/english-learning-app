@@ -141,8 +141,12 @@ public class FlashcardActivity extends AppCompatActivity {
         btnCardRemembered = findViewById(R.id.btnCardRemembered);
 
         btnOpenAnalytics.setOnClickListener(v -> {
-            flushPracticeSession();
-            startActivity(new Intent(this, AnalyticsActivity.class).putExtras(getIntent()));
+            btnOpenAnalytics.setEnabled(false);
+            flushPracticeSession(() -> runOnUiThread(() -> {
+                if (isDestroyed() || isFinishing()) return;
+                btnOpenAnalytics.setEnabled(true);
+                startActivity(new Intent(this, AnalyticsActivity.class).putExtras(getIntent()));
+            }));
         });
         btnCardForgot.setOnClickListener(v -> recordCardReview(false));
         btnCardRemembered.setOnClickListener(v -> recordCardReview(true));
@@ -228,14 +232,15 @@ public class FlashcardActivity extends AppCompatActivity {
         }
 
         if (pendingSessionItems.length() >= 5) {
-            flushPracticeSession();
+            flushPracticeSession(null);
         }
         currentIndex = (currentIndex + 1) % flashcardList.size();
         hienThiTheTo(currentIndex);
     }
 
-    private void flushPracticeSession() {
+    private void flushPracticeSession(Runnable onComplete) {
         if (!isCloudMode || pendingSessionItems.length() == 0) {
+            if (onComplete != null) onComplete.run();
             return;
         }
         JSONArray batch = new JSONArray();
@@ -245,16 +250,23 @@ public class FlashcardActivity extends AppCompatActivity {
         while (pendingSessionItems.length() > 0) {
             pendingSessionItems.remove(0);
         }
-        cloudApi.submitFlashcardSession(SessionStore.getIdToken(this), batch,
+        SessionStore.withFreshToken(this, idToken -> cloudApi.submitFlashcardSession(idToken, batch,
                 new CloudApi.JsonCallback() {
-                    @Override public void onSuccess(JSONObject body) {}
-                    @Override public void onError(int code, String message) {}
-                });
+                    @Override
+                    public void onSuccess(JSONObject body) {
+                        if (onComplete != null) onComplete.run();
+                    }
+
+                    @Override
+                    public void onError(int code, String message) {
+                        if (onComplete != null) onComplete.run();
+                    }
+                }));
     }
 
     @Override
     protected void onStop() {
-        flushPracticeSession();
+        flushPracticeSession(null);
         super.onStop();
     }
 

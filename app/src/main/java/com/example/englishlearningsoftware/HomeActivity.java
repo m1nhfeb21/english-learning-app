@@ -58,6 +58,12 @@ public class HomeActivity extends AppCompatActivity {
 
         findViewById(R.id.btnOpenFlashcards).setOnClickListener(
                 view -> openIfInstalled("FlashcardActivity"));
+        findViewById(R.id.btnViewAllVocab).setOnClickListener(
+                view -> openIfInstalled("FlashcardActivity"));
+        findViewById(R.id.cardTopicSport).setOnClickListener(
+                view -> openIfInstalled("FlashcardActivity"));
+        findViewById(R.id.cardTopicRestaurant).setOnClickListener(
+                view -> openIfInstalled("FlashcardActivity"));
         findViewById(R.id.btnOpenCamera).setOnClickListener(
                 view -> openIfInstalled("ScannerActivity"));
 
@@ -108,10 +114,7 @@ public class HomeActivity extends AppCompatActivity {
     }
 
     private void syncProfileAndStatsFromCloud() {
-        if (!SessionStore.isSignedIn(this)) {
-            return;
-        }
-        new CloudApi().getMe(SessionStore.getIdToken(this), new CloudApi.JsonCallback() {
+        SessionStore.withFreshToken(this, idToken -> new CloudApi().getMe(idToken, new CloudApi.JsonCallback() {
             @Override
             public void onSuccess(JSONObject body) {
                 runOnUiThread(() -> {
@@ -145,7 +148,7 @@ public class HomeActivity extends AppCompatActivity {
             @Override
             public void onError(int code, String message) {
             }
-        });
+        }));
     }
 
     private void setupExercises(Bundle savedInstanceState) {

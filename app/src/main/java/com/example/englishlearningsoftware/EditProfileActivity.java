@@ -64,7 +64,7 @@ public class EditProfileActivity extends AppCompatActivity {
         boolean isPreview = getIntent().getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false);
         if (!isPreview && SessionStore.isSignedIn(this)) {
             findViewById(R.id.btnSaveProfile).setEnabled(false);
-            new CloudApi().updateMe(SessionStore.getIdToken(this), name, goal, minutes, "",
+            SessionStore.withFreshToken(this, idToken -> new CloudApi().updateMe(idToken, name, goal, minutes, "",
                     new CloudApi.JsonCallback() {
                         @Override
                         public void onSuccess(JSONObject body) {
@@ -88,7 +88,7 @@ public class EditProfileActivity extends AppCompatActivity {
                                 finish();
                             });
                         }
-                    });
+                    }));
             return;
         }
         Toast.makeText(this, R.string.profile_saved, Toast.LENGTH_SHORT).show();

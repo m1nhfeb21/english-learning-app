@@ -149,7 +149,7 @@ public class WritingActivity extends AppCompatActivity {
         pbAiLoading.setVisibility(View.VISIBLE);
         layoutAiResult.setVisibility(View.GONE);
 
-        new CloudApi().evaluateWriting(SessionStore.getIdToken(this),
+        SessionStore.withFreshToken(this, idToken -> new CloudApi().evaluateWriting(idToken,
                 AI_PROMPTS[aiPromptIndex], text, new CloudApi.JsonCallback() {
                     @Override
                     public void onSuccess(JSONObject body) {
@@ -199,7 +199,7 @@ public class WritingActivity extends AppCompatActivity {
                             Toast.makeText(WritingActivity.this, "Lỗi chấm AI: " + message, Toast.LENGTH_LONG).show();
                         });
                     }
-                });
+                }));
     }
 
     private void collectTerms(JSONArray details, List<String> originals, List<String> corrections) {

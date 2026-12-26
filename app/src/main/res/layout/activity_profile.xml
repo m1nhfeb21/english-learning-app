@@ -251,20 +251,42 @@
                         android:layout_height="wrap_content" />
                 </LinearLayout>
 
-                <Button
-                    android:id="@+id/btnReminderTime"
-                    android:layout_width="wrap_content"
-                    android:layout_height="40dp"
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:background="@drawable/bg_btn_outline"
-                    android:minWidth="0dp"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="14dp"
-                    android:text="Giờ nhắc: 20:00"
-                    android:textAllCaps="false"
-                    android:textColor="#374151"
-                    android:textSize="12sp"
-                    app:backgroundTint="@null" />
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnReminderTime"
+                        android:layout_width="wrap_content"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_btn_outline"
+                        android:minWidth="0dp"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:text="Giờ nhắc: 20:00"
+                        android:textAllCaps="false"
+                        android:textColor="#374151"
+                        android:textSize="12sp"
+                        app:backgroundTint="@null" />
+
+                    <Button
+                        android:id="@+id/btnTestReminder"
+                        android:layout_width="wrap_content"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_btn_outline"
+                        android:minWidth="0dp"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:text="Gửi thử"
+                        android:textAllCaps="false"
+                        android:textColor="@color/profile_red_dark"
+                        android:textSize="12sp"
+                        app:backgroundTint="@null" />
+                </LinearLayout>
             </LinearLayout>
 
             <Button

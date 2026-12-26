@@ -569,15 +569,35 @@ def _compute_stats(pk: str) -> tuple[dict[str, int], list[dict[str, Any]]]:
     cards = _query_by_prefix(app_table, pk, "CARD#")
     attempts = _query_by_prefix(app_table, pk, "ATTEMPT#")
 
-    words_learned = len(cards)
-    sessions_count = len(attempts)
+    writing_reviews: list[dict[str, Any]] = []
+    if WRITING_REVIEWS_TABLE:
+        writing_reviews = _query_by_prefix(_get_table(WRITING_REVIEWS_TABLE), pk, "WRITING#")
 
-    now = _now_utc()
-    week_ago = now - timedelta(days=6)
+    flashcard_sessions: list[dict[str, Any]] = []
+    if FLASHCARD_SESSIONS_TABLE:
+        flashcard_sessions = _query_by_prefix(_get_table(FLASHCARD_SESSIONS_TABLE), pk, "SESSION#")
+
+    learned_words: set[str] = set()
+    for card in cards:
+        w = str(card.get("word", "")).strip().lower()
+        if w:
+            learned_words.add(w)
+    for session in flashcard_sessions:
+        for entry in session.get("items") or []:
+            if bool(entry.get("isCorrect", False)):
+                w = str(entry.get("word", "")).strip().lower()
+                if w:
+                    learned_words.add(w)
+
+    words_learned = len(learned_words)
+    sessions_count = len(attempts) + len(writing_reviews) + len(flashcard_sessions)
+
+    today_vn = _today_vn()
+    week_ago_vn = today_vn - timedelta(days=6)
     weekly_sessions = 0
     attempt_dates: set[str] = set()
 
-    for item in attempts:
+    for item in attempts + writing_reviews + flashcard_sessions:
         created_at = str(item.get("createdAt", ""))
         if not created_at:
             continue
@@ -585,18 +605,18 @@ def _compute_stats(pk: str) -> tuple[dict[str, int], list[dict[str, Any]]]:
             dt = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
         except ValueError:
             continue
-        dt_utc = dt.astimezone(timezone.utc)
-        attempt_dates.add(dt_utc.date().isoformat())
-        if dt_utc.date() >= week_ago.date():
+        dt_vn = dt.astimezone(VN_TZ)
+        attempt_dates.add(dt_vn.date().isoformat())
+        if dt_vn.date() >= week_ago_vn:
             weekly_sessions += 1
 
     day_streak = 0
     if STREAKS_TABLE:
         day_items = _query_by_prefix(_get_table(STREAKS_TABLE), pk, "DAY#")
-        streak_summary = compute_streak_summary(day_items, _today_vn())
+        streak_summary = compute_streak_summary(day_items, today_vn)
         day_streak = streak_summary["currentStreak"]
     else:
-        cursor_date = now.date()
+        cursor_date = today_vn
         if cursor_date.isoformat() not in attempt_dates:
             yesterday = cursor_date - timedelta(days=1)
             if yesterday.isoformat() in attempt_dates:

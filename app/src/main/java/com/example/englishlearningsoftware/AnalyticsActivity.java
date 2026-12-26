@@ -60,7 +60,7 @@ public class AnalyticsActivity extends AppCompatActivity {
             return;
         }
 
-        new CloudApi().getFlashcardAnalytics(SessionStore.getIdToken(this), new CloudApi.JsonCallback() {
+        SessionStore.withFreshToken(this, idToken -> new CloudApi().getFlashcardAnalytics(idToken, new CloudApi.JsonCallback() {
             @Override
             public void onSuccess(JSONObject body) {
                 runOnUiThread(() -> {
@@ -89,7 +89,7 @@ public class AnalyticsActivity extends AppCompatActivity {
                     renderEmpty(layoutSlowestWords, "Chưa có dữ liệu.");
                 });
             }
-        });
+        }));
     }
 
     private void renderMissedList(JSONArray items) {

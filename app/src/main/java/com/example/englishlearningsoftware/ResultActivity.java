@@ -42,13 +42,14 @@ public class ResultActivity extends AppCompatActivity {
 
         renderResult(type, score, total, questions, userAns, correct);
 
+        final String attemptType = type;
         boolean isPreview = in.getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false);
         if (!isPreview && SessionStore.isSignedIn(this)) {
-            new CloudApi().recordAttempt(SessionStore.getIdToken(this), type, score, total,
+            SessionStore.withFreshToken(this, idToken -> new CloudApi().recordAttempt(idToken, attemptType, score, total,
                     new CloudApi.JsonCallback() {
                         @Override public void onSuccess(JSONObject body) {}
                         @Override public void onError(int code, String message) {}
-                    });
+                    }));
         }
 
         findViewById(R.id.btnResultBack).setOnClickListener(v -> finish());
