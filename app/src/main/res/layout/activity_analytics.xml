@@ -197,6 +197,25 @@
                 android:orientation="vertical"
                 android:padding="12dp" />
 
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="Lịch sử phiên học gần đây"
+                android:textColor="#1B2028"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:id="@+id/layoutStudyHistory"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="14dp"
+                android:background="@drawable/bg_white_card"
+                android:orientation="vertical"
+                android:padding="12dp" />
+
             <Button
                 android:id="@+id/btnPracticeWeakWords"
                 android:layout_width="match_parent"

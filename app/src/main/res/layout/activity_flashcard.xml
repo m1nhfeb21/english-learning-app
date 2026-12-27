@@ -81,10 +81,41 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="2dp"
-        android:layout_marginBottom="12dp"
+        android:layout_marginBottom="8dp"
         android:text="Ôn tập theo nhịp của bạn"
         android:textColor="#656B75"
         android:textSize="12sp" />
+
+    <LinearLayout
+        android:id="@+id/deckBar"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:layout_marginBottom="10dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <Spinner
+            android:id="@+id/spDeckFilter"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="8dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_input"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp" />
+        <Button
+            android:id="@+id/btnCreateDeck"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:background="@drawable/bg_btn_outline"
+            android:minWidth="0dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:text="+ Bộ thẻ"
+            android:textAllCaps="false"
+            android:textColor="#8F1D2C"
+            android:textSize="12sp"
+            app:backgroundTint="@null" />
+    </LinearLayout>
 
     <FrameLayout
         android:id="@+id/cardContainer"
@@ -118,20 +149,55 @@
                 android:textColor="#B5162B"
                 android:textSize="14sp"
                 android:textStyle="italic" />
-            <Button
-                android:id="@+id/btnSpeakCard"
+            <LinearLayout
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:layout_height="wrap_content"
                 android:layout_marginTop="10dp"
-                android:background="@drawable/bg_btn_outline"
-                android:minWidth="0dp"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:text="🔊 Nghe phát âm"
-                android:textAllCaps="false"
-                android:textColor="#374151"
-                android:textSize="12sp"
-                app:backgroundTint="@null" />
+                android:gravity="center"
+                android:orientation="horizontal">
+                <Button
+                    android:id="@+id/btnSpeakCard"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_btn_outline"
+                    android:minWidth="0dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="🔊 Nghe"
+                    android:textAllCaps="false"
+                    android:textColor="#374151"
+                    android:textSize="12sp"
+                    app:backgroundTint="@null" />
+                <Button
+                    android:id="@+id/btnRecordCard"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_btn_outline"
+                    android:minWidth="0dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="🎙 Ghi âm"
+                    android:textAllCaps="false"
+                    android:textColor="#8F1D2C"
+                    android:textSize="12sp"
+                    app:backgroundTint="@null" />
+                <Button
+                    android:id="@+id/btnPlayRecording"
+                    android:layout_width="wrap_content"
+                    android:layout_height="34dp"
+                    android:background="@drawable/bg_btn_outline"
+                    android:minWidth="0dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="▶ Nghe lại"
+                    android:textAllCaps="false"
+                    android:textColor="#059669"
+                    android:textSize="12sp"
+                    android:visibility="gone"
+                    app:backgroundTint="@null" />
+            </LinearLayout>
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"

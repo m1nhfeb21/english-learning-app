@@ -1,27 +1,35 @@
 package com.example.englishlearningsoftware;
 
+import android.Manifest;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.speech.tts.TextToSpeech;
 import android.view.View;
 import android.widget.AdapterView;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ListView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.content.ContextCompat;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.File;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -56,13 +64,29 @@ public class FlashcardActivity extends AppCompatActivity {
     private Button btnCardForgot;
     private Button btnCardRemembered;
     private Button btnSpeakCard;
+    private Button btnRecordCard;
+    private Button btnPlayRecording;
     private Button btnAiEnrichWord;
+    private Spinner spDeckFilter;
+    private Button btnCreateDeck;
     private TextToSpeech tts;
     private boolean ttsReady;
+    private FlashcardRecorder recorder;
+    private File activeRecordingFile;
     private String activeDeckName;
+    private String selectedDeckFilter = "Tất cả";
+    private final List<String> deckOptions = new ArrayList<>();
     private ArrayList<String> focusWords;
     private long cardShownAtMs;
+    private long sessionStartedAtMs;
+    private int sessionReviewedCount = 0;
+    private int sessionCorrectCount = 0;
     private final JSONArray pendingSessionItems = new JSONArray();
+    private final ActivityResultLauncher<String> requestMicLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (granted) toggleRecording();
+                else Toast.makeText(this, "Cần cấp quyền micro để ghi âm", Toast.LENGTH_SHORT).show();
+            });
 
     private EditText etNewWord;
     private EditText etNewType;
@@ -85,9 +109,14 @@ public class FlashcardActivity extends AppCompatActivity {
 
         dbHelper = new FlashcardDbHelper(this);
         cloudApi = new CloudApi();
+        recorder = new FlashcardRecorder(this);
+        sessionStartedAtMs = SystemClock.elapsedRealtime();
         isCloudMode = !getIntent().getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false)
                 && SessionStore.isSignedIn(this);
         activeDeckName = getIntent().getStringExtra(EXTRA_DECK_NAME);
+        if (activeDeckName != null && !activeDeckName.isEmpty()) {
+            selectedDeckFilter = activeDeckName;
+        }
         focusWords = getIntent().getStringArrayListExtra(EXTRA_FOCUS_WORDS);
 
         tts = new TextToSpeech(this, status -> {
@@ -161,13 +190,42 @@ public class FlashcardActivity extends AppCompatActivity {
         btnCardForgot = findViewById(R.id.btnCardForgot);
         btnCardRemembered = findViewById(R.id.btnCardRemembered);
         btnSpeakCard = findViewById(R.id.btnSpeakCard);
+        btnRecordCard = findViewById(R.id.btnRecordCard);
+        btnPlayRecording = findViewById(R.id.btnPlayRecording);
         btnAiEnrichWord = findViewById(R.id.btnAiEnrichWord);
+        spDeckFilter = findViewById(R.id.spDeckFilter);
+        btnCreateDeck = findViewById(R.id.btnCreateDeck);
 
         btnSpeakCard.setOnClickListener(v -> {
             if (ttsReady && !flashcardList.isEmpty() && currentIndex < flashcardList.size()) {
                 tts.speak(flashcardList.get(currentIndex).getWord(), TextToSpeech.QUEUE_FLUSH, null, "flashcard_word");
             }
         });
+
+        btnRecordCard.setOnClickListener(v -> {
+            if (flashcardList.isEmpty() || currentIndex >= flashcardList.size()) return;
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                    == PackageManager.PERMISSION_GRANTED) {
+                toggleRecording();
+            } else {
+                requestMicLauncher.launch(Manifest.permission.RECORD_AUDIO);
+            }
+        });
+
+        btnPlayRecording.setOnClickListener(v -> {
+            if (flashcardList.isEmpty() || currentIndex >= flashcardList.size()) return;
+            File file = recorder.getRecordingFile(flashcardList.get(currentIndex).getWord());
+            if (!file.exists()) return;
+            btnPlayRecording.setText("■ Dừng");
+            recorder.play(file, () -> runOnUiThread(() -> {
+                if (!isDestroyed() && !isFinishing()) {
+                    btnPlayRecording.setText("▶ Nghe lại");
+                }
+            }));
+        });
+
+        btnCreateDeck.setOnClickListener(v -> showCreateDeckDialog());
+        setupDeckSpinner();
 
         btnAiEnrichWord.setOnClickListener(v -> enrichWordWithAi());
 
@@ -191,11 +249,86 @@ public class FlashcardActivity extends AppCompatActivity {
         lvFlashcards = findViewById(R.id.lvFlashcards);
     }
 
+    private void setupDeckSpinner() {
+        deckOptions.clear();
+        deckOptions.add("Tất cả");
+        deckOptions.add(VocabularyDecks.DECK_PLAY_SPORT);
+        deckOptions.add(VocabularyDecks.DECK_RESTAURANT);
+        for (String d : dbHelper.getAllDeckNames()) {
+            if (!deckOptions.contains(d)) {
+                deckOptions.add(d);
+            }
+        }
+        ArrayAdapter<String> spinnerAdapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_item, deckOptions);
+        spinnerAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        spDeckFilter.setAdapter(spinnerAdapter);
+        int idx = deckOptions.indexOf(selectedDeckFilter);
+        if (idx >= 0) {
+            spDeckFilter.setSelection(idx, false);
+        }
+        spDeckFilter.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener() {
+            @Override
+            public void onItemSelected(AdapterView<?> parent, View view, int position, long id) {
+                String chosen = deckOptions.get(position);
+                if (!chosen.equals(selectedDeckFilter)) {
+                    selectedDeckFilter = chosen;
+                    activeDeckName = "Tất cả".equals(chosen) ? null : chosen;
+                    currentIndex = 0;
+                    loadDataTuDatabase();
+                }
+            }
+
+            @Override
+            public void onNothingSelected(AdapterView<?> parent) {
+            }
+        });
+    }
+
+    private void showCreateDeckDialog() {
+        EditText etDeck = new EditText(this);
+        etDeck.setHint("Tên bộ thẻ mới (vd: TOEIC, Du lịch)");
+        new AlertDialog.Builder(this)
+                .setTitle("Tạo bộ thẻ mới")
+                .setView(etDeck)
+                .setPositiveButton("Tạo", (d, w) -> {
+                    String name = etDeck.getText().toString().trim();
+                    if (name.isEmpty()) return;
+                    dbHelper.createCustomDeck(name);
+                    selectedDeckFilter = name;
+                    activeDeckName = name;
+                    setupDeckSpinner();
+                    loadDataTuDatabase();
+                    Toast.makeText(this, "Đã tạo bộ thẻ \"" + name + "\"", Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Huỷ", null)
+                .show();
+    }
+
+    private void toggleRecording() {
+        if (flashcardList.isEmpty() || currentIndex >= flashcardList.size()) return;
+        Flashcard card = flashcardList.get(currentIndex);
+        if (recorder.isRecording()) {
+            boolean saved = recorder.stop();
+            btnRecordCard.setText("🎙 Ghi âm");
+            if (saved && activeRecordingFile != null && activeRecordingFile.exists()) {
+                btnPlayRecording.setVisibility(View.VISIBLE);
+                Toast.makeText(this, "Đã lưu ghi âm phát âm", Toast.LENGTH_SHORT).show();
+            }
+        } else {
+            try {
+                activeRecordingFile = recorder.getRecordingFile(card.getWord());
+                recorder.start(activeRecordingFile);
+                btnRecordCard.setText("⏹ Dừng ghi");
+            } catch (Exception e) {
+                Toast.makeText(this, "Không thể ghi âm: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+            }
+        }
+    }
+
     private void loadDataTuDatabase() {
         flashcardList.clear();
-        if (activeDeckName != null && !activeDeckName.isEmpty()) {
-            flashcardList.addAll(VocabularyDecks.getDeck(activeDeckName));
-        } else if (focusWords != null && !focusWords.isEmpty()) {
+        if (focusWords != null && !focusWords.isEmpty()) {
             Set<String> target = new HashSet<>();
             for (String w : focusWords) {
                 target.add(w.trim().toLowerCase(Locale.ROOT));
@@ -214,6 +347,13 @@ public class FlashcardActivity extends AppCompatActivity {
             }
             if (flashcardList.isEmpty()) {
                 flashcardList.addAll(dbHelper.getAllFlashcards());
+            }
+        } else if (activeDeckName != null && !activeDeckName.isEmpty() && !"Tất cả".equals(activeDeckName)) {
+            if (VocabularyDecks.DECK_PLAY_SPORT.equals(activeDeckName)
+                    || VocabularyDecks.DECK_RESTAURANT.equals(activeDeckName)) {
+                flashcardList.addAll(VocabularyDecks.getDeck(activeDeckName));
+            } else {
+                flashcardList.addAll(dbHelper.getFlashcardsByDeck(activeDeckName));
             }
         } else {
             flashcardList.addAll(dbHelper.getAllFlashcards());
@@ -264,6 +404,17 @@ public class FlashcardActivity extends AppCompatActivity {
 
         tvCardCounter.setText("Thẻ " + (index + 1) + " / " + flashcardList.size());
 
+        if (recorder != null) {
+            if (recorder.isRecording()) {
+                recorder.stop();
+                btnRecordCard.setText("🎙 Ghi âm");
+            }
+            recorder.stopPlayback();
+            btnPlayRecording.setText("▶ Nghe lại");
+            File recFile = recorder.getRecordingFile(card.getWord());
+            btnPlayRecording.setVisibility(recFile.exists() ? View.VISIBLE : View.GONE);
+        }
+
         layoutCardFront.setVisibility(View.VISIBLE);
         layoutCardBack.setVisibility(View.GONE);
         cardShownAtMs = SystemClock.elapsedRealtime();
@@ -276,6 +427,11 @@ public class FlashcardActivity extends AppCompatActivity {
         Flashcard card = flashcardList.get(currentIndex);
         long elapsedMs = cardShownAtMs > 0 ? (SystemClock.elapsedRealtime() - cardShownAtMs) : 1000L;
         if (elapsedMs < 50L) elapsedMs = 50L;
+
+        sessionReviewedCount++;
+        if (isCorrect) sessionCorrectCount++;
+        dbHelper.recordWordReview(card.getWord(), isCorrect, elapsedMs);
+
         try {
             JSONObject entry = new JSONObject();
             entry.put("word", card.getWord());
@@ -294,6 +450,15 @@ public class FlashcardActivity extends AppCompatActivity {
     }
 
     private void flushPracticeSession(Runnable onComplete) {
+        if (sessionReviewedCount > 0) {
+            int durationSec = (int) Math.max(1L, (SystemClock.elapsedRealtime() - sessionStartedAtMs) / 1000L);
+            dbHelper.recordStudySession("FLASHCARD",
+                    activeDeckName == null ? "General" : activeDeckName,
+                    sessionReviewedCount, sessionCorrectCount, durationSec);
+            sessionReviewedCount = 0;
+            sessionCorrectCount = 0;
+            sessionStartedAtMs = SystemClock.elapsedRealtime();
+        }
         if (!isCloudMode || pendingSessionItems.length() == 0) {
             if (onComplete != null) onComplete.run();
             return;
@@ -327,6 +492,9 @@ public class FlashcardActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (recorder != null) {
+            recorder.release();
+        }
         if (tts != null) {
             tts.stop();
             tts.shutdown();
@@ -335,17 +503,29 @@ public class FlashcardActivity extends AppCompatActivity {
     }
 
     private void enrichWordWithAi() {
-        if (!isCloudMode) {
-            Toast.makeText(this, "Vui lòng đăng nhập AWS để dùng AI điền tự động.", Toast.LENGTH_SHORT).show();
-            return;
-        }
         String word = etNewWord.getText().toString().trim();
         if (word.isEmpty()) {
             Toast.makeText(this, "Hãy nhập từ tiếng Anh trước.", Toast.LENGTH_SHORT).show();
             return;
         }
         btnAiEnrichWord.setEnabled(false);
-        btnAiEnrichWord.setText("Đang tra cứu bằng AI…");
+        btnAiEnrichWord.setText("Đang tra cứu…");
+
+        if (!isCloudMode) {
+            DictionaryLookupHelper.lookup(word, suggestion -> {
+                if (isDestroyed() || isFinishing()) return;
+                btnAiEnrichWord.setEnabled(true);
+                btnAiEnrichWord.setText("✨ AI điền tự động (loại từ, nghĩa, ví dụ)");
+                if (suggestion == null) {
+                    Toast.makeText(this, "Không tìm thấy nghĩa cho \"" + word + "\"", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                if (!suggestion.wordType.isEmpty()) etNewType.setText(suggestion.wordType);
+                if (!suggestion.meaning.isEmpty()) etNewMeaning.setText(suggestion.meaning);
+                if (!suggestion.example.isEmpty()) etNewExample.setText(suggestion.example);
+            });
+            return;
+        }
         SessionStore.withFreshToken(this, idToken -> cloudApi.enrichFlashcard(idToken, word,
                 new CloudApi.JsonCallback() {
                     @Override
@@ -443,6 +623,11 @@ public class FlashcardActivity extends AppCompatActivity {
                 }
 
                 Flashcard newCard = new Flashcard(word, type, meaning, example);
+                String targetDeck = (activeDeckName != null && !activeDeckName.isEmpty()
+                        && !VocabularyDecks.DECK_PLAY_SPORT.equals(activeDeckName)
+                        && !VocabularyDecks.DECK_RESTAURANT.equals(activeDeckName))
+                        ? activeDeckName : "General";
+                newCard.setDeckName(targetDeck);
                 long id = dbHelper.addFlashcard(newCard);
 
                 if (id > 0) {

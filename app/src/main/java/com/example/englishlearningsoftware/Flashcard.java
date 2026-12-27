@@ -14,6 +14,8 @@ public class Flashcard {
 
     private String cloudId;
 
+    private String deckName = "General";
+
     public Flashcard() {
     }
 
@@ -78,5 +80,13 @@ public class Flashcard {
 
     public void setCloudId(String cloudId) {
         this.cloudId = cloudId;
+    }
+
+    public String getDeckName() {
+        return deckName == null || deckName.trim().isEmpty() ? "General" : deckName;
+    }
+
+    public void setDeckName(String deckName) {
+        this.deckName = (deckName == null || deckName.trim().isEmpty()) ? "General" : deckName.trim();
     }
 }

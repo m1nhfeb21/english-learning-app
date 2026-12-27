@@ -17,8 +17,11 @@ import androidx.core.view.WindowInsetsCompat;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -29,6 +32,7 @@ public class AnalyticsActivity extends AppCompatActivity {
     private TextView tvAvgTime;
     private LinearLayout layoutMostMissed;
     private LinearLayout layoutSlowestWords;
+    private LinearLayout layoutStudyHistory;
     private Button btnPracticeWeakWords;
     private final ArrayList<String> weakWords = new ArrayList<>();
 
@@ -43,6 +47,7 @@ public class AnalyticsActivity extends AppCompatActivity {
         tvAvgTime = findViewById(R.id.tvAnalyticsAvgTime);
         layoutMostMissed = findViewById(R.id.layoutMostMissed);
         layoutSlowestWords = findViewById(R.id.layoutSlowestWords);
+        layoutStudyHistory = findViewById(R.id.layoutStudyHistory);
         btnPracticeWeakWords = findViewById(R.id.btnPracticeWeakWords);
 
         btnPracticeWeakWords.setOnClickListener(v -> {
@@ -67,11 +72,10 @@ public class AnalyticsActivity extends AppCompatActivity {
     }
 
     private void loadAnalytics() {
+        renderLocalHistory();
         boolean isPreview = getIntent().getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false);
         if (isPreview || !SessionStore.isSignedIn(this)) {
-            tvStatus.setText("Đăng nhập AWS để xem phân tích 20 phiên luyện tập Flashcard.");
-            renderEmpty(layoutMostMissed, "Chưa có dữ liệu (chế độ xem trước).");
-            renderEmpty(layoutSlowestWords, "Chưa có dữ liệu (chế độ xem trước).");
+            loadLocalAnalyticsFallback("Dữ liệu học tập trên thiết bị:");
             return;
         }
 
@@ -122,12 +126,72 @@ public class AnalyticsActivity extends AppCompatActivity {
             public void onError(int code, String message) {
                 runOnUiThread(() -> {
                     if (isDestroyed() || isFinishing()) return;
-                    tvStatus.setText("Không tải được phân tích: " + message);
-                    renderEmpty(layoutMostMissed, "Chưa có dữ liệu.");
-                    renderEmpty(layoutSlowestWords, "Chưa có dữ liệu.");
+                    loadLocalAnalyticsFallback("Đang hiển thị dữ liệu trên thiết bị (" + message + ")");
                 });
             }
         }));
+    }
+
+    private void loadLocalAnalyticsFallback(String prefix) {
+        FlashcardDbHelper db = new FlashcardDbHelper(this);
+        FlashcardDbHelper.LocalAnalyticsSummary summary = db.getLocalAnalyticsSummary();
+        tvSessions.setText(String.valueOf(summary.totalSessions));
+        tvAccuracy.setText(String.format(Locale.US, "%.0f%%", summary.accuracyPercent));
+        tvAvgTime.setText(String.format(Locale.US, "%.1fs", summary.avgDecisionMs / 1000.0));
+        tvStatus.setText(prefix + " " + summary.totalSessions + " phiên (" + summary.totalReviews + " lượt ôn).");
+
+        List<FlashcardDbHelper.WordStatRecord> missed = db.getLocalMostMissedWords(8);
+        layoutMostMissed.removeAllViews();
+        if (missed.isEmpty()) {
+            renderEmpty(layoutMostMissed, "Chưa có từ nào trả lời sai. Hãy tiếp tục luyện Flashcard!");
+        } else {
+            for (int i = 0; i < missed.size(); i++) {
+                FlashcardDbHelper.WordStatRecord w = missed.get(i);
+                int pct = w.attempts > 0 ? Math.round(w.missed * 100f / w.attempts) : 0;
+                addRow(layoutMostMissed, (i + 1) + ". " + w.word, "",
+                        w.missed + "/" + w.attempts + " sai (" + pct + "%)", Color.parseColor("#DC2626"));
+            }
+        }
+
+        List<FlashcardDbHelper.WordStatRecord> slowest = db.getLocalSlowestWords(8);
+        layoutSlowestWords.removeAllViews();
+        if (slowest.isEmpty()) {
+            renderEmpty(layoutSlowestWords, "Chưa có lượt ôn thẻ nào được ghi nhận.");
+        } else {
+            for (int i = 0; i < slowest.size(); i++) {
+                FlashcardDbHelper.WordStatRecord w = slowest.get(i);
+                addRow(layoutSlowestWords, (i + 1) + ". " + w.word, "",
+                        String.format(Locale.US, "TB %.1fs", w.avgTimeMs / 1000.0), Color.parseColor("#D97706"));
+            }
+        }
+
+        Set<String> uniqueWeak = new LinkedHashSet<>();
+        for (FlashcardDbHelper.WordStatRecord w : missed) {
+            if (uniqueWeak.size() < 10) uniqueWeak.add(w.word);
+        }
+        for (FlashcardDbHelper.WordStatRecord w : slowest) {
+            if (uniqueWeak.size() < 10) uniqueWeak.add(w.word);
+        }
+        weakWords.clear();
+        weakWords.addAll(uniqueWeak);
+        btnPracticeWeakWords.setVisibility(weakWords.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
+    private void renderLocalHistory() {
+        List<FlashcardDbHelper.StudySessionRecord> sessions = new FlashcardDbHelper(this).getRecentStudySessions(10);
+        layoutStudyHistory.removeAllViews();
+        if (sessions.isEmpty()) {
+            renderEmpty(layoutStudyHistory, "Chưa có phiên học nào được ghi nhận.");
+            return;
+        }
+        SimpleDateFormat fmt = new SimpleDateFormat("dd/MM HH:mm", Locale.getDefault());
+        for (FlashcardDbHelper.StudySessionRecord s : sessions) {
+            int pct = s.totalItems > 0 ? Math.round(s.correctItems * 100f / s.totalItems) : 0;
+            String title = s.mode + " · " + s.deckName;
+            String sub = fmt.format(new Date(s.createdAtMs)) + " · " + s.durationSec + "s";
+            String badge = s.correctItems + "/" + s.totalItems + " (" + pct + "%)";
+            addRow(layoutStudyHistory, title, sub, badge, Color.parseColor("#2563EB"));
+        }
     }
 
     private void renderMissedList(JSONArray items) {

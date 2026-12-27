@@ -43,6 +43,8 @@ public class ResultActivity extends AppCompatActivity {
 
         renderResult(type, score, total, questions, userAns, correct);
 
+        new FlashcardDbHelper(this).recordStudySession(type, "Exercise", total, score, Math.max(10, total * 12));
+
         final String attemptType = type;
         boolean isPreview = in.getBooleanExtra(HomeActivity.EXTRA_PREVIEW, false);
         if (!isPreview && SessionStore.isSignedIn(this)) {
