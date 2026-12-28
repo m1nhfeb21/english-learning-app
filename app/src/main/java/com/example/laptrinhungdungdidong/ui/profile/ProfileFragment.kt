@@ -40,6 +40,7 @@ class ProfileFragment : Fragment() {
     }
 
     private var pendingTestReminder = false
+    private var updatingReminderUi = false
     private val requestNotifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
             if (pendingTestReminder) {
@@ -48,12 +49,20 @@ class ProfileFragment : Fragment() {
                 Toast.makeText(requireContext(), "Đã gửi thông báo nhắc học thử!", Toast.LENGTH_SHORT).show()
             } else {
                 val ctx = requireContext()
-                DailyReminderScheduler.save(ctx, true, DailyReminderScheduler.getHour(ctx), DailyReminderScheduler.getMinute(ctx))
-                Toast.makeText(ctx, "Đã bật nhắc học hằng ngày", Toast.LENGTH_SHORT).show()
+                val h = DailyReminderScheduler.getHour(ctx)
+                val m = DailyReminderScheduler.getMinute(ctx)
+                DailyReminderScheduler.save(ctx, true, h, m)
+                syncReminderToAws(ctx, true, h, m)
+                Toast.makeText(ctx, "Đã bật nhắc học lúc ${String.format(Locale.US, "%02d:%02d", h, m)}", Toast.LENGTH_SHORT).show()
             }
         } else {
             pendingTestReminder = false
-            binding.swDailyReminder.isChecked = false
+            updatingReminderUi = true
+            try {
+                binding.swDailyReminder.isChecked = false
+            } finally {
+                updatingReminderUi = false
+            }
             Toast.makeText(requireContext(), "Cần cấp quyền thông báo để nhắc học", Toast.LENGTH_SHORT).show()
         }
     }
@@ -104,6 +113,7 @@ class ProfileFragment : Fragment() {
             binding.tvStreakCount.text = "$streak"
 
             if (!sessionManager.isDemoMode() && com.example.laptrinhungdungdidong.data.aws.SessionStore.isSignedIn(requireContext())) {
+                val appCtx = context?.applicationContext
                 com.example.laptrinhungdungdidong.data.aws.SessionStore.withFreshToken(requireContext()) { idToken ->
                     com.example.laptrinhungdungdidong.data.aws.CloudApi().getStreaks(
                         idToken,
@@ -111,10 +121,29 @@ class ProfileFragment : Fragment() {
                             override fun onSuccess(body: org.json.JSONObject) {
                                 val cloudStreak = body.optInt("currentStreak", streak)
                                 sessionManager.saveUser(user.copy(currentStreak = cloudStreak))
+                                val rem = body.optJSONObject("reminder")
+                                val syncedReminder = if (rem != null && appCtx != null) {
+                                    val enabled = rem.optBoolean("enabled", DailyReminderScheduler.isEnabled(appCtx))
+                                    val hour = rem.optInt("hour", DailyReminderScheduler.getHour(appCtx)).coerceIn(0, 23)
+                                    val minute = rem.optInt("minute", DailyReminderScheduler.getMinute(appCtx)).coerceIn(0, 59)
+                                    DailyReminderScheduler.applyCloudSettings(appCtx, enabled, hour, minute)
+                                    Triple(enabled, hour, minute)
+                                } else {
+                                    null
+                                }
                                 activity?.runOnUiThread {
-                                    if (_binding != null) {
-                                        binding.tvProfileStreak.text = "$cloudStreak ngày"
-                                        binding.tvStreakCount.text = "$cloudStreak"
+                                    val b = _binding ?: return@runOnUiThread
+                                    b.tvProfileStreak.text = "$cloudStreak ngày"
+                                    b.tvStreakCount.text = "$cloudStreak"
+                                    if (syncedReminder != null) {
+                                        val (enabled, hour, minute) = syncedReminder
+                                        updatingReminderUi = true
+                                        try {
+                                            b.tvReminderTime.text = String.format(Locale.US, "%02d:%02d", hour, minute)
+                                            b.swDailyReminder.isChecked = enabled
+                                        } finally {
+                                            updatingReminderUi = false
+                                        }
                                     }
                                 }
                             }
@@ -197,6 +226,7 @@ class ProfileFragment : Fragment() {
         binding.swDailyReminder.isChecked = DailyReminderScheduler.isEnabled(ctx)
 
         binding.swDailyReminder.setOnCheckedChangeListener { _, checked ->
+            if (updatingReminderUi) return@setOnCheckedChangeListener
             val h = DailyReminderScheduler.getHour(ctx)
             val m = DailyReminderScheduler.getMinute(ctx)
             if (checked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&

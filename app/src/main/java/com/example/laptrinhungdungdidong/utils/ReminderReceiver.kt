@@ -16,8 +16,9 @@ class ReminderReceiver : BroadcastReceiver() {
         showNotification(
             context,
             "Đến giờ học tiếng Anh rồi",
-            "Dành 10 phút ôn Flashcard & luyện viết câu AI để giữ chuỗi streak nhé."
+            "Dành 10 phút ôn từ vựng và luyện viết để giữ chuỗi ngày học nhé."
         )
+        DailyReminderScheduler.rescheduleIfEnabled(context)
     }
 
     companion object {

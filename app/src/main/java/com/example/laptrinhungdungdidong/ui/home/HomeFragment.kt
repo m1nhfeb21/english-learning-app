@@ -283,8 +283,9 @@ class HomeFragment : Fragment() {
                 if (e is kotlinx.coroutines.CancellationException) throw e
             }
 
-            // Sync cloud streak when signed in (non-demo)
+            // Sync cloud streak & reminder settings when signed in (non-demo)
             if (!sessionManager.isDemoMode() && com.example.laptrinhungdungdidong.data.aws.SessionStore.isSignedIn(requireContext())) {
+                val appCtx = context?.applicationContext
                 val streakFallback = sessionManager.getUser()?.currentStreak ?: 0
                 com.example.laptrinhungdungdidong.data.aws.SessionStore.withFreshToken(requireContext()) { idToken ->
                     com.example.laptrinhungdungdidong.data.aws.CloudApi().getStreaks(
@@ -295,6 +296,15 @@ class HomeFragment : Fragment() {
                                 val currentUser = sessionManager.getUser()
                                 if (currentUser != null) {
                                     sessionManager.saveUser(currentUser.copy(currentStreak = cloudStreak))
+                                }
+                                val rem = body.optJSONObject("reminder")
+                                if (rem != null && appCtx != null) {
+                                    com.example.laptrinhungdungdidong.utils.DailyReminderScheduler.applyCloudSettings(
+                                        appCtx,
+                                        rem.optBoolean("enabled", false),
+                                        rem.optInt("hour", 20),
+                                        rem.optInt("minute", 0)
+                                    )
                                 }
                                 activity?.runOnUiThread {
                                     val b = _binding ?: return@runOnUiThread
