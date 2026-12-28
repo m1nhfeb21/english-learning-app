@@ -105,7 +105,7 @@ class ProfileFragment : Fragment() {
     private fun loadUserData() {
         val user = sessionManager.getUser()
         if (user != null) {
-            binding.tvFullName.text = user.fullName ?: "Hoàng Minh"
+            binding.tvFullName.text = user.fullName ?: "Người học"
             binding.tvEmail.text = user.email ?: ""
             AvatarHelper.load(user.id, binding.ivUserAvatar, viewLifecycleOwner.lifecycleScope)
             val streak = user.currentStreak ?: 0
