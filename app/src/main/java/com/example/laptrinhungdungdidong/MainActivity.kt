@@ -177,6 +177,13 @@ class MainActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActiv
         binding.btnCenterCameraScan.setOnClickListener {
             showQuickCameraScanSheet()
         }
+        binding.roamingCatView.onCatVanished = {
+            Toast.makeText(
+                this,
+                "Bé mèo đã biến mất. Bật lại ở Hồ sơ → Mèo đồng hành nhé.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
         refreshRoamingCat()
         if (savedInstanceState != null && binding.bottomNavigation.selectedItemId != selectedTabId) {
             binding.bottomNavigation.selectedItemId = selectedTabId

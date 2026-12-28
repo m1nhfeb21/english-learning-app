@@ -10,7 +10,9 @@ import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
+import com.example.laptrinhungdungdidong.utils.UiPreferences
 import kotlin.math.abs
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
@@ -48,6 +50,12 @@ class RoamingCatView @JvmOverloads constructor(
 
     private var hopStartMs = 0L
     private var hopActive = false
+    private val doubleTapWindowMs = 420L
+    private val vanishDurationMs = 380L
+    private var lastTapMs = 0L
+    private var vanishing = false
+    private var vanishStartMs = 0L
+    var onCatVanished: (() -> Unit)? = null
     private var bubbleText: String? = null
     private var bubbleUntilMs = 0L
     private val phrases = listOf("Meow!", "Cố lên!", "Ôn bài nào!", "Giỏi lắm!", "Học vui nhé!")
@@ -82,6 +90,8 @@ class RoamingCatView @JvmOverloads constructor(
         textAlign = Paint.Align.CENTER
         isFakeBoldText = true
     }
+    private val poofPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#E8F4EE") }
+    private val sparklePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#F59E0B") }
 
     private val rectF = RectF()
     private val path = Path()
@@ -103,6 +113,10 @@ class RoamingCatView @JvmOverloads constructor(
     override fun setVisibility(visibility: Int) {
         super.setVisibility(visibility)
         if (visibility == VISIBLE && attached) {
+            vanishing = false
+            lastTapMs = 0L
+            hopActive = false
+            bubbleText = null
             lastFrameMs = SystemClock.uptimeMillis()
             postInvalidateOnAnimation()
         }
@@ -123,11 +137,24 @@ class RoamingCatView @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (visibility != VISIBLE || !initialized) return false
+        if (visibility != VISIBLE || !initialized || vanishing) return false
         val dist = hypot(event.x - catX, event.y - catY)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             if (dist <= hitRadius) {
-                triggerTapReaction()
+                val now = SystemClock.uptimeMillis()
+                if (now - lastTapMs <= doubleTapWindowMs) {
+                    lastTapMs = 0L
+                    vanishing = true
+                    vanishStartMs = now
+                    isWalking = false
+                    hopActive = false
+                    bubbleText = "Tạm biệt!"
+                    bubbleUntilMs = now + vanishDurationMs
+                    postInvalidateOnAnimation()
+                } else {
+                    lastTapMs = now
+                    triggerTapReaction()
+                }
                 return true
             }
             return false
@@ -176,31 +203,47 @@ class RoamingCatView @JvmOverloads constructor(
         lastFrameMs = now
         animTimeSec += dt
 
-        // Update state machine
-        if (now >= stateUntilMs) {
-            isWalking = !isWalking
+        // Update state machine (skip while vanishing)
+        if (!vanishing) {
+            if (now >= stateUntilMs) {
+                isWalking = !isWalking
+                if (isWalking) {
+                    pickNextWaypoint()
+                    stateUntilMs = now + 2600L + Random.nextLong(2400L)
+                } else {
+                    stateUntilMs = now + 2200L + Random.nextLong(2600L)
+                }
+            }
+
             if (isWalking) {
-                pickNextWaypoint()
-                stateUntilMs = now + 2600L + Random.nextLong(2400L)
-            } else {
-                stateUntilMs = now + 2200L + Random.nextLong(2600L)
+                val dx = targetX - catX
+                val dy = targetY - catY
+                val dist = hypot(dx, dy)
+                val step = speedPxPerSec * dt
+                if (dist <= step || dist < 4f) {
+                    catX = targetX
+                    catY = targetY
+                    isWalking = false
+                    stateUntilMs = now + 2000L + Random.nextLong(2200L)
+                } else {
+                    catX += (dx / dist) * step
+                    catY += (dy / dist) * step
+                    facingRight = dx >= 0f
+                }
             }
         }
 
-        if (isWalking) {
-            val dx = targetX - catX
-            val dy = targetY - catY
-            val dist = hypot(dx, dy)
-            val step = speedPxPerSec * dt
-            if (dist <= step || dist < 4f) {
-                catX = targetX
-                catY = targetY
-                isWalking = false
-                stateUntilMs = now + 2000L + Random.nextLong(2200L)
-            } else {
-                catX += (dx / dist) * step
-                catY += (dy / dist) * step
-                facingRight = dx >= 0f
+        // Handle double-tap vanish ("poof") animation
+        var vanishProgress = 0f
+        if (vanishing) {
+            vanishProgress = ((now - vanishStartMs).toFloat() / vanishDurationMs).coerceIn(0f, 1f)
+            if (vanishProgress >= 1f) {
+                vanishing = false
+                bubbleText = null
+                UiPreferences.setCatEnabled(context, false)
+                visibility = GONE
+                onCatVanished?.invoke()
+                return
             }
         }
 
@@ -231,11 +274,33 @@ class RoamingCatView @JvmOverloads constructor(
         val drawY = catY + hopOffset - walkBob
 
         // Soft shadow on ground
-        rectF.set(catX - 18f * u, catY + 12f * u, catX + 18f * u, catY + 20f * u)
+        val shadowScale = if (vanishing) (1f - vanishProgress).coerceAtLeast(0.05f) else 1f
+        rectF.set(
+            catX - 18f * u * shadowScale,
+            catY + 12f * u,
+            catX + 18f * u * shadowScale,
+            catY + 20f * u
+        )
+        shadowPaint.alpha = (0x24 * shadowScale).toInt().coerceIn(0, 0x24)
         canvas.drawOval(rectF, shadowPaint)
+
+        val layerAlpha = if (vanishing) ((1f - vanishProgress) * 255).toInt().coerceIn(0, 255) else 255
+        val savedLayer = if (vanishing) {
+            canvas.saveLayerAlpha(
+                catX - 48f * u,
+                drawY - 48f * u,
+                catX + 48f * u,
+                drawY + 48f * u,
+                layerAlpha
+            )
+        } else -1
 
         canvas.save()
         canvas.translate(catX, drawY)
+        if (vanishing) {
+            val shrink = (1f - vanishProgress).coerceAtLeast(0.05f)
+            canvas.scale(shrink, shrink)
+        }
         if (!facingRight) canvas.scale(-1f, 1f)
 
         // Swaying curved tail
@@ -312,6 +377,32 @@ class RoamingCatView @JvmOverloads constructor(
         }
 
         canvas.restore()
+        if (savedLayer != -1) {
+            canvas.restoreToCount(savedLayer)
+        }
+
+        // Expanding soft sage poof clouds & golden sparkles during vanish
+        if (vanishing) {
+            val effectAlpha = ((1f - vanishProgress) * 240).toInt().coerceIn(0, 240)
+            poofPaint.alpha = effectAlpha
+            sparklePaint.alpha = effectAlpha
+            val puffDist = (6f + vanishProgress * 32f) * u
+            val puffRadius = (10f + vanishProgress * 12f) * u * (1f - vanishProgress * 0.45f)
+            for (i in 0 until 6) {
+                val angle = i * (Math.PI / 3.0) + vanishProgress * 0.6
+                val px = catX + (cos(angle) * puffDist).toFloat()
+                val py = drawY + (sin(angle) * puffDist * 0.85).toFloat()
+                canvas.drawCircle(px, py, puffRadius, poofPaint)
+            }
+            val sparkDist = (12f + vanishProgress * 40f) * u
+            val sparkRadius = (3.4f * (1f - vanishProgress * 0.5f)) * u
+            for (i in 0 until 4) {
+                val angle = i * (Math.PI / 2.0) + Math.PI / 4.0
+                val sx = catX + (cos(angle) * sparkDist).toFloat()
+                val sy = drawY + (sin(angle) * sparkDist).toFloat()
+                canvas.drawCircle(sx, sy, sparkRadius, sparklePaint)
+            }
+        }
 
         // Cute speech bubble when tapped
         val msg = bubbleText

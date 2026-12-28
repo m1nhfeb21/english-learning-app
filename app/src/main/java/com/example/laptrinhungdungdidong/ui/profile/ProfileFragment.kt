@@ -100,6 +100,10 @@ class ProfileFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         loadUserData()
+        if (_binding != null) {
+            val enabled = com.example.laptrinhungdungdidong.utils.UiPreferences.isCatEnabled(requireContext())
+            binding.swRoamingCat.isChecked = enabled
+        }
     }
 
     private fun loadUserData() {
@@ -361,8 +365,10 @@ class ProfileFragment : Fragment() {
         // Roaming black cat companion toggle
         binding.swRoamingCat.isChecked = com.example.laptrinhungdungdidong.utils.UiPreferences.isCatEnabled(ctx)
         binding.swRoamingCat.setOnCheckedChangeListener { _, checked ->
-            com.example.laptrinhungdungdidong.utils.UiPreferences.setCatEnabled(ctx, checked)
-            (activity as? com.example.laptrinhungdungdidong.MainActivity)?.refreshRoamingCat()
+            if (com.example.laptrinhungdungdidong.utils.UiPreferences.isCatEnabled(ctx) != checked) {
+                com.example.laptrinhungdungdidong.utils.UiPreferences.setCatEnabled(ctx, checked)
+                (activity as? com.example.laptrinhungdungdidong.MainActivity)?.refreshRoamingCat()
+            }
         }
 
         // Logout
