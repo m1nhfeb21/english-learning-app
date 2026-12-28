@@ -144,7 +144,9 @@ class MainActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActiv
         setContentView(binding.root)
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val systemBars = insets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
             binding.fragmentContainer.updatePadding(
                 top = systemBars.top,
                 left = systemBars.left,

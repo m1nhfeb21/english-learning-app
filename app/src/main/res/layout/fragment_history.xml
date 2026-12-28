@@ -14,28 +14,23 @@
         android:paddingTop="12dp"
         android:paddingBottom="24dp">
 
-        <!-- Top Header Bar -->
+        <!-- Top Header Bar (Clean Editorial) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <ImageView
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:src="@drawable/ic_flashcard_logo" />
-
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:letterSpacing="0.02"
                     android:text="EngBetter"
                     android:textColor="@color/primary"
                     android:textSize="11sp"
@@ -46,7 +41,7 @@
                     android:layout_height="wrap_content"
                     android:text="Tiến độ"
                     android:textColor="@color/text_primary"
-                    android:textSize="18sp"
+                    android:textSize="20sp"
                     android:textStyle="bold" />
             </LinearLayout>
 

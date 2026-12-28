@@ -169,7 +169,7 @@ class HomeFragment : Fragment() {
             binding.tvWeeklyDateRange.text = dateFormat.format(from) + " – " + dateFormat.format(to)
             val name = user.fullName ?: "Bạn"
             val firstName = name.split(" ").lastOrNull() ?: name
-            binding.tvGreetingSub.text = "CHÀO ${firstName.uppercase()}, SẴN SÀNG BỨT PHÁ?"
+            binding.tvGreetingSub.text = "Xin chào, $firstName"
             val streak = user.currentStreak ?: 0
             binding.tvHeaderStreak.text = "$streak ngày"
 
@@ -205,9 +205,9 @@ class HomeFragment : Fragment() {
                         binding.layoutSRSControls.visibility = View.VISIBLE
                         binding.pbSRS.max = totalCards
                         binding.pbSRS.progress = 0
-                        binding.tvSrsMastered.text = "● Đã thuộc: 0"
-                        binding.tvSrsLearning.text = "● Đang học: $totalCards"
-                        binding.tvSrsNew.text = "● Mới: $totalCards"
+                        binding.tvSrsMastered.text = "Đã thuộc: 0"
+                        binding.tvSrsLearning.text = "Đang học: $totalCards"
+                        binding.tvSrsNew.text = "Mới: $totalCards"
                     } else {
                         // User has deck(s), but 0 cards: hide "Ôn ngay" (Ảnh 1)
                         firstDeckId = first.id
@@ -217,9 +217,9 @@ class HomeFragment : Fragment() {
                         binding.layoutNoCardsDue.visibility = View.VISIBLE
                         binding.layoutSRSControls.visibility = View.GONE
                         binding.pbSRS.progress = 0
-                        binding.tvSrsMastered.text = "● Đã thuộc: 0"
-                        binding.tvSrsLearning.text = "● Đang học: 0"
-                        binding.tvSrsNew.text = "● Mới: 0"
+                        binding.tvSrsMastered.text = "Đã thuộc: 0"
+                        binding.tvSrsLearning.text = "Đang học: 0"
+                        binding.tvSrsNew.text = "Mới: 0"
                     }
                 } else {
                     // No decks: 0 cards, hide "Ôn ngay" (Ảnh 1)
@@ -263,9 +263,9 @@ class HomeFragment : Fragment() {
                         binding.layoutSRSControls.visibility = if (total > 0) View.VISIBLE else View.GONE
                         binding.pbSRS.max = total.coerceAtLeast(1)
                         binding.pbSRS.progress = stat.mastered.toInt()
-                        binding.tvSrsMastered.text = "● Đã thuộc: ${stat.mastered}"
-                        binding.tvSrsLearning.text = "● Đang học: ${stat.learning}"
-                        binding.tvSrsNew.text = "● Mới: ${stat.newCards}"
+                        binding.tvSrsMastered.text = "Đã thuộc: ${stat.mastered}"
+                        binding.tvSrsLearning.text = "Đang học: ${stat.learning}"
+                        binding.tvSrsNew.text = "Mới: ${stat.newCards}"
                     }
                 }
             } catch (e: Exception) {
