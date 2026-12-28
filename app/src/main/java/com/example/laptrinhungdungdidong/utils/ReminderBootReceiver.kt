@@ -13,7 +13,9 @@ class ReminderBootReceiver : BroadcastReceiver() {
             action == Intent.ACTION_MY_PACKAGE_REPLACED ||
             action == "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"
         ) {
-            DailyReminderScheduler.rescheduleIfEnabled(context.applicationContext)
+            val appCtx = context.applicationContext
+            ReminderReceiver.ensureChannel(appCtx)
+            DailyReminderScheduler.rescheduleIfEnabled(appCtx)
         }
     }
 }

@@ -107,6 +107,29 @@ class HomeFragment : Fragment() {
         }
         binding.btnHeaderStreak.setOnClickListener { openStudyTree() }
         binding.cardStudyTreeBanner.setOnClickListener { openStudyTree() }
+        binding.btnHeaderReminder.setOnClickListener {
+            com.example.laptrinhungdungdidong.ui.common.ReminderSettingsBottomSheet.show(parentFragmentManager)
+        }
+        parentFragmentManager.setFragmentResultListener(
+            com.example.laptrinhungdungdidong.ui.common.ReminderSettingsBottomSheet.RESULT_KEY,
+            viewLifecycleOwner
+        ) { _, _ ->
+            updateReminderBellIndicator()
+        }
+        updateReminderBellIndicator()
+    }
+
+    private fun updateReminderBellIndicator() {
+        val b = _binding ?: return
+        val ctx = context ?: return
+        val enabled = com.example.laptrinhungdungdidong.utils.DailyReminderScheduler.isEnabled(ctx)
+        b.viewReminderActiveDot.visibility = if (enabled) View.VISIBLE else View.GONE
+        b.ivHeaderReminder.imageTintList = android.content.res.ColorStateList.valueOf(
+            androidx.core.content.ContextCompat.getColor(
+                ctx,
+                if (enabled) com.example.laptrinhungdungdidong.R.color.primary else com.example.laptrinhungdungdidong.R.color.text_secondary
+            )
+        )
     }
 
     private fun openSpeakingScenario(index: Int) {
@@ -145,6 +168,7 @@ class HomeFragment : Fragment() {
         super.onResume()
         loadUserData()
         loadHomeData()
+        updateReminderBellIndicator()
     }
 
     private fun setupUrgentRecyclerView() {
@@ -319,6 +343,7 @@ class HomeFragment : Fragment() {
                                     val b = _binding ?: return@runOnUiThread
                                     b.tvHeaderStreak.text = "$cloudStreak ngày"
                                     updateHomeTreeBanner(cloudStreak)
+                                    updateReminderBellIndicator()
                                 }
                             }
                             override fun onError(code: Int, message: String) {}

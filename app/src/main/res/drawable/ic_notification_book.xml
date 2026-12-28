@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Monochrome white open-book silhouette for Android notification smallIcon -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12,6.2C10.4,5 7.9,4.5 5,4.5C4.1,4.5 3.4,5.2 3.4,6.1V17.4C3.4,18.2 4.1,18.8 4.9,18.8C7.7,18.8 10.1,19.3 11.5,20.5C11.8,20.7 12.2,20.7 12.5,20.5C13.9,19.3 16.3,18.8 19.1,18.8C19.9,18.8 20.6,18.2 20.6,17.4V6.1C20.6,5.2 19.9,4.5 19,4.5C16.1,4.5 13.6,5 12,6.2ZM11.2,18.1C9.8,17.2 7.7,16.8 5.2,16.8V6.5C7.6,6.5 9.8,7 11.2,8.1V18.1ZM18.8,16.8C16.3,16.8 14.2,17.2 12.8,18.1V8.1C14.2,7 16.4,6.5 18.8,6.5V16.8Z" />
+</vector>
