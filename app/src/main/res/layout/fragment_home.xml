@@ -14,36 +14,23 @@
         android:paddingTop="14dp"
         android:paddingBottom="28dp">
 
-        <!-- 1. Calm Editorial Personalized Header -->
+        <!-- 1. Calm Editorial Header with Open-Book Logo & Learner Avatar -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <androidx.cardview.widget.CardView
-                android:id="@+id/btnAvatar"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:clickable="true"
-                android:focusable="true"
-                app:cardBackgroundColor="@color/surface_variant"
-                app:cardCornerRadius="21dp"
-                app:cardElevation="0dp">
-
-                <ImageView
-                    android:id="@+id/ivAvatar"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:contentDescription="Ảnh đại diện"
-                    android:scaleType="centerCrop"
-                    android:src="@drawable/img_avatar_learner" />
-            </androidx.cardview.widget.CardView>
+            <ImageView
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:contentDescription="EngBetter"
+                android:src="@drawable/ic_flashcard_logo" />
 
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="12dp"
+                android:layout_marginStart="10dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -64,21 +51,9 @@
                     android:maxLines="1"
                     android:text="Xin chào, Minh"
                     android:textColor="@color/text_primary"
-                    android:textSize="19sp"
+                    android:textSize="18.5sp"
                     android:textStyle="bold" />
             </LinearLayout>
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginEnd="6dp"
-                android:background="@drawable/bg_pill_gray"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="5dp"
-                android:text="A1"
-                android:textColor="@color/text_secondary"
-                android:textSize="11sp"
-                android:textStyle="bold" />
 
             <LinearLayout
                 android:id="@+id/btnHeaderStreak"
@@ -106,6 +81,26 @@
                     android:textSize="12sp"
                     android:textStyle="bold" />
             </LinearLayout>
+
+            <androidx.cardview.widget.CardView
+                android:id="@+id/btnAvatar"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_marginStart="8dp"
+                android:clickable="true"
+                android:focusable="true"
+                app:cardBackgroundColor="@color/surface_variant"
+                app:cardCornerRadius="19dp"
+                app:cardElevation="0dp">
+
+                <ImageView
+                    android:id="@+id/ivAvatar"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Ảnh đại diện"
+                    android:scaleType="centerCrop"
+                    android:src="@drawable/img_avatar_learner" />
+            </androidx.cardview.widget.CardView>
         </LinearLayout>
 
         <!-- 2. Daily Learning Plan Card (Crisp White Bordered — Bright & Minimalist) -->
@@ -749,13 +744,13 @@
             </LinearLayout>
         </HorizontalScrollView>
 
-        <!-- Featured Row 1: Speaking Practice (Coral Orange) -->
+        <!-- Featured Row 1: Speaking Practice (Clean Minimalist White) -->
         <LinearLayout
             android:id="@+id/btnOpenSpeaking"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:background="@drawable/bg_skill_card_coral"
+            android:background="@drawable/bg_rounded_card"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center_vertical"
@@ -765,14 +760,14 @@
             <FrameLayout
                 android:layout_width="42dp"
                 android:layout_height="42dp"
-                android:background="@drawable/bg_skill_icon_coral">
+                android:background="@drawable/bg_tile_icon">
 
                 <ImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
                     android:layout_gravity="center"
                     android:src="@drawable/ic_mic"
-                    app:tint="@color/white" />
+                    app:tint="@color/primary" />
             </FrameLayout>
 
             <LinearLayout
@@ -795,29 +790,29 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="5 tình huống thực tế · Chấm phát âm"
-                    android:textColor="#9A3412"
+                    android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
             </LinearLayout>
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:background="@drawable/bg_pill_coral_solid"
-                android:paddingHorizontal="12dp"
-                android:paddingVertical="6dp"
+                android:background="@drawable/bg_streak_pill"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="5dp"
                 android:text="Luyện ngay"
-                android:textColor="@color/white"
+                android:textColor="@color/primary"
                 android:textSize="11.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
-        <!-- Featured Row 2: Custom Exercise Generator (Violet Indigo) -->
+        <!-- Featured Row 2: Custom Exercise Generator (Clean Minimalist White) -->
         <LinearLayout
             android:id="@+id/btnOpenExerciseGenerator"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:background="@drawable/bg_skill_card_violet"
+            android:background="@drawable/bg_rounded_card"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center_vertical"
@@ -827,14 +822,14 @@
             <FrameLayout
                 android:layout_width="42dp"
                 android:layout_height="42dp"
-                android:background="@drawable/bg_skill_icon_violet">
+                android:background="@drawable/bg_tile_icon">
 
                 <ImageView
                     android:layout_width="20dp"
                     android:layout_height="20dp"
                     android:layout_gravity="center"
                     android:src="@drawable/ic_sliders_outline"
-                    app:tint="@color/white" />
+                    app:tint="@color/primary" />
             </FrameLayout>
 
             <LinearLayout
@@ -857,7 +852,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="Áp dụng từ quét camera hoặc từ bạn thêm"
-                    android:textColor="#5B21B6"
+                    android:textColor="@color/text_secondary"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -865,10 +860,10 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/ic_chevron_right"
-                app:tint="#7C3AED" />
+                app:tint="@color/text_muted" />
         </LinearLayout>
 
-        <!-- Compact 2x2 Quick Practice Grid (Color-coded) -->
+        <!-- Compact 2x2 Quick Practice Grid (Clean Minimalist White) -->
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -891,25 +886,18 @@
                 android:layout_columnWeight="1"
                 android:layout_marginEnd="4dp"
                 android:layout_marginBottom="8dp"
-                android:background="@drawable/bg_skill_card_blue"
+                android:background="@drawable/bg_rounded_card"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="12dp">
+                android:padding="14dp">
 
-                <FrameLayout
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:background="@drawable/bg_skill_icon_blue">
-
-                    <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:layout_gravity="center"
-                        android:src="@drawable/ic_headphones_outline"
-                        app:tint="@color/white" />
-                </FrameLayout>
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:src="@drawable/ic_headphones_outline"
+                    app:tint="@color/primary" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -930,7 +918,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Nghe &amp; chọn từ"
-                        android:textColor="#1E40AF"
+                        android:textColor="@color/text_secondary"
                         android:textSize="11sp" />
                 </LinearLayout>
             </LinearLayout>
@@ -942,25 +930,18 @@
                 android:layout_columnWeight="1"
                 android:layout_marginStart="4dp"
                 android:layout_marginBottom="8dp"
-                android:background="@drawable/bg_skill_card_amber"
+                android:background="@drawable/bg_rounded_card"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="12dp">
+                android:padding="14dp">
 
-                <FrameLayout
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:background="@drawable/bg_skill_icon_amber">
-
-                    <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:layout_gravity="center"
-                        android:src="@drawable/ic_quiz_outline"
-                        app:tint="@color/white" />
-                </FrameLayout>
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:src="@drawable/ic_quiz_outline"
+                    app:tint="@color/primary" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -981,7 +962,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="30 giây / câu"
-                        android:textColor="#92400E"
+                        android:textColor="@color/text_secondary"
                         android:textSize="11sp" />
                 </LinearLayout>
             </LinearLayout>
@@ -992,25 +973,18 @@
                 android:layout_height="wrap_content"
                 android:layout_columnWeight="1"
                 android:layout_marginEnd="4dp"
-                android:background="@drawable/bg_skill_card_emerald"
+                android:background="@drawable/bg_rounded_card"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="12dp">
+                android:padding="14dp">
 
-                <FrameLayout
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:background="@drawable/bg_skill_icon_emerald">
-
-                    <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:layout_gravity="center"
-                        android:src="@drawable/ic_edit"
-                        app:tint="@color/white" />
-                </FrameLayout>
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:src="@drawable/ic_edit"
+                    app:tint="@color/primary" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -1031,7 +1005,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Hoàn thành câu"
-                        android:textColor="#065F46"
+                        android:textColor="@color/text_secondary"
                         android:textSize="11sp" />
                 </LinearLayout>
             </LinearLayout>
@@ -1042,25 +1016,18 @@
                 android:layout_height="wrap_content"
                 android:layout_columnWeight="1"
                 android:layout_marginStart="4dp"
-                android:background="@drawable/bg_skill_card_rose"
+                android:background="@drawable/bg_rounded_card"
                 android:clickable="true"
                 android:focusable="true"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:padding="12dp">
+                android:padding="14dp">
 
-                <FrameLayout
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
-                    android:background="@drawable/bg_skill_icon_rose">
-
-                    <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:layout_gravity="center"
-                        android:src="@drawable/ic_deck"
-                        app:tint="@color/white" />
-                </FrameLayout>
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:src="@drawable/ic_deck"
+                    app:tint="@color/primary" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -1081,7 +1048,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="Gõ lại từ"
-                        android:textColor="#9F1239"
+                        android:textColor="@color/text_secondary"
                         android:textSize="11sp" />
                 </LinearLayout>
             </LinearLayout>

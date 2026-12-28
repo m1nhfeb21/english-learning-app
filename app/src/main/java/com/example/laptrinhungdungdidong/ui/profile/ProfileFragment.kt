@@ -358,6 +358,13 @@ class ProfileFragment : Fragment() {
             }
         }
 
+        // Roaming black cat companion toggle
+        binding.swRoamingCat.isChecked = com.example.laptrinhungdungdidong.utils.UiPreferences.isCatEnabled(ctx)
+        binding.swRoamingCat.setOnCheckedChangeListener { _, checked ->
+            com.example.laptrinhungdungdidong.utils.UiPreferences.setCatEnabled(ctx, checked)
+            (activity as? com.example.laptrinhungdungdidong.MainActivity)?.refreshRoamingCat()
+        }
+
         // Logout
         binding.btnLogout.setOnClickListener {
             sessionManager.logout()

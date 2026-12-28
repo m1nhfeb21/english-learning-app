@@ -3,12 +3,23 @@
     android:height="36dp"
     android:viewportWidth="36"
     android:viewportHeight="36">
-    <!-- Red rounded background -->
+    <!-- Forest green rounded square background -->
     <path
-        android:fillColor="#E53935"
-        android:pathData="M8,0h20a8,8 0 0,1 8,8v20a8,8 0 0,1 -8,8H8a8,8 0 0,1 -8,-8V8a8,8 0 0,1 8,-8z" />
-    <!-- White stacked cards icon -->
+        android:fillColor="#167956"
+        android:pathData="M10,0h16a10,10 0 0,1 10,10v16a10,10 0 0,1 -10,10H10a10,10 0 0,1 -10,-10V10a10,10 0 0,1 10,-10z" />
+    <!-- White open book pages -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M14,10h12a2,2 0 0,1 2,2v12a2,2 0 0,1 -2,2H14a2,2 0 0,1 -2,-2V12a2,2 0 0,1 2,-2zm-4,4h2v12h10v2H10a2,2 0 0,1 -2,-2V16a2,2 0 0,1 2,-2z" />
+        android:pathData="M18,12.2C16.4,11 13.7,10.5 10.6,10.5C9.7,10.5 9,11.2 9,12.1V23.4C9,24.2 9.7,24.8 10.5,24.8C13.5,24.8 16.1,25.3 17.5,26.5C17.8,26.7 18.2,26.7 18.5,26.5C19.9,25.3 22.5,24.8 25.5,24.8C26.3,24.8 27,24.2 27,23.4V12.1C27,11.2 26.3,10.5 25.4,10.5C22.3,10.5 19.6,11 18,12.2Z" />
+    <!-- Subtle center book spine -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M18,12.5V25.5"
+        android:strokeColor="#167956"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.4" />
+    <!-- Tiny warm bookmark ribbon accent -->
+    <path
+        android:fillColor="#F59E0B"
+        android:pathData="M21.2,10.7H23.6V16.8L22.4,15.6L21.2,16.8Z" />
 </vector>

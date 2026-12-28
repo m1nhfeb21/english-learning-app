@@ -177,6 +177,7 @@ class MainActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActiv
         binding.btnCenterCameraScan.setOnClickListener {
             showQuickCameraScanSheet()
         }
+        refreshRoamingCat()
         if (savedInstanceState != null && binding.bottomNavigation.selectedItemId != selectedTabId) {
             binding.bottomNavigation.selectedItemId = selectedTabId
         }
@@ -225,7 +226,16 @@ class MainActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActiv
 
     override fun onResume() {
         super.onResume()
-        if (::binding.isInitialized) updateDeckBadge()
+        if (::binding.isInitialized) {
+            updateDeckBadge()
+            refreshRoamingCat()
+        }
+    }
+
+    fun refreshRoamingCat() {
+        if (!::binding.isInitialized) return
+        val enabled = com.example.laptrinhungdungdidong.utils.UiPreferences.isCatEnabled(this)
+        binding.roamingCatView.visibility = if (enabled) android.view.View.VISIBLE else android.view.View.GONE
     }
 
     fun updateDeckBadge() {

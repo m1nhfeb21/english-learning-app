@@ -10,6 +10,7 @@ object UiPreferences {
     private const val KEY_FONT_FAMILY = "font_family"
     private const val KEY_FONT_SIZE = "font_size"
     private const val KEY_STUDY_DIRECTION = "study_direction"
+    private const val KEY_ROAMING_CAT_ENABLED = "roaming_cat_enabled"
 
     const val FONT_INTER = "INTER"
     const val FONT_MANROPE = "MANROPE"
@@ -81,6 +82,13 @@ object UiPreferences {
     fun setStudyDirection(context: Context, direction: String) {
         val value = if (direction == DIRECTION_VI_EN) DIRECTION_VI_EN else DIRECTION_EN_VI
         prefs(context).edit().putString(KEY_STUDY_DIRECTION, value).apply()
+    }
+
+    fun isCatEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ROAMING_CAT_ENABLED, true)
+
+    fun setCatEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ROAMING_CAT_ENABLED, enabled).apply()
     }
 
     fun wrapContext(base: Context): Context {
