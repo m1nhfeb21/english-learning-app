@@ -37,6 +37,8 @@ class PracticeSpeakingActivity : BaseThemedActivity() {
         val chipLabel: String,
         val fullTitle: String,
         val contextHint: String,
+        val partnerPhotoRes: Int,
+        val partnerRole: String,
         val items: List<Pair<String, String>>
     )
 
@@ -45,6 +47,8 @@ class PracticeSpeakingActivity : BaseThemedActivity() {
             chipLabel = "Hằng ngày",
             fullTitle = "Giao tiếp hằng ngày",
             contextHint = "Ngữ cảnh: Trò chuyện cùng bạn bè & đồng nghiệp",
+            partnerPhotoRes = R.drawable.img_speaking_daily,
+            partnerRole = "Emma · Quán cà phê",
             items = listOf(
                 "Could you speak a little more slowly, please?" to "Bạn có thể nói chậm hơn một chút được không?",
                 "I usually review new vocabulary on the bus to campus." to "Tôi thường ôn từ vựng mới trên xe buýt đến trường.",
@@ -57,6 +61,8 @@ class PracticeSpeakingActivity : BaseThemedActivity() {
             chipLabel = "Phỏng vấn",
             fullTitle = "Phỏng vấn xin việc",
             contextHint = "Ngữ cảnh: Trả lời nhà tuyển dụng bằng tiếng Anh",
+            partnerPhotoRes = R.drawable.img_speaking_interview,
+            partnerRole = "David · Nhà tuyển dụng",
             items = listOf(
                 "I enjoy solving practical problems with a collaborative team." to "Tôi thích giải quyết vấn đề thực tế cùng đội nhóm.",
                 "During my internship, I improved API response times significantly." to "Trong kỳ thực tập, tôi đã cải thiện đáng kể tốc độ phản hồi API.",
@@ -69,6 +75,8 @@ class PracticeSpeakingActivity : BaseThemedActivity() {
             chipLabel = "Công sở",
             fullTitle = "Họp & Làm việc nhóm",
             contextHint = "Ngữ cảnh: Thảo luận tiến độ dự án trong buổi họp",
+            partnerPhotoRes = R.drawable.img_speaking_work,
+            partnerRole = "Sarah & Mark · Đồng nghiệp",
             items = listOf(
                 "Let's align on our main priorities for this sprint." to "Hãy thống nhất các ưu tiên chính cho sprint này nhé.",
                 "I'll share the updated report before the end of the day." to "Tôi sẽ gửi báo cáo cập nhật trước cuối ngày hôm nay.",
@@ -81,6 +89,8 @@ class PracticeSpeakingActivity : BaseThemedActivity() {
             chipLabel = "Du lịch",
             fullTitle = "Du lịch & Đặt dịch vụ",
             contextHint = "Ngữ cảnh: Sân bay, khách sạn và nhà hàng quốc tế",
+            partnerPhotoRes = R.drawable.img_speaking_travel,
+            partnerRole = "Alex · Sân bay quốc tế",
             items = listOf(
                 "I have a reservation under the name Minh for two nights." to "Tôi có đặt phòng tên Minh trong hai đêm.",
                 "Excuse me, which gate does the flight to Singapore depart from?" to "Xin lỗi, chuyến bay đi Singapore khởi hành ở cổng nào ạ?",
@@ -93,6 +103,8 @@ class PracticeSpeakingActivity : BaseThemedActivity() {
             chipLabel = "Thuyết trình",
             fullTitle = "Thuyết trình học thuật",
             contextHint = "Ngữ cảnh: Trình bày đồ án và ý tưởng trên lớp",
+            partnerPhotoRes = R.drawable.img_speaking_present,
+            partnerRole = "Hannah · Hội thảo",
             items = listOf(
                 "Today I'd like to walk you through our key research findings." to "Hôm nay tôi muốn trình bày các kết quả nghiên cứu chính.",
                 "Let's take a closer look at the data shown on this chart." to "Hãy xem kỹ hơn số liệu hiển thị trên biểu đồ này.",
@@ -159,7 +171,7 @@ class PracticeSpeakingActivity : BaseThemedActivity() {
         binding.btnGenerateMore.setOnClickListener { generateMoreSpeaking() }
         binding.btnNext.setOnClickListener { nextPrompt() }
 
-        selectScenario(0)
+        selectScenario(intent.getIntExtra(EXTRA_SCENARIO_INDEX, 0))
     }
 
     private fun renderScenarioChips() {
@@ -210,6 +222,8 @@ class PracticeSpeakingActivity : BaseThemedActivity() {
 
         binding.tvScenarioBadge.text = scenario.fullTitle
         binding.tvContextHint.text = scenario.contextHint
+        binding.ivScenarioPartnerPhoto.setImageResource(scenario.partnerPhotoRes)
+        binding.tvPartnerRole.text = scenario.partnerRole
         renderScenarioChips()
         showPrompt()
     }
@@ -330,5 +344,9 @@ class PracticeSpeakingActivity : BaseThemedActivity() {
     override fun onDestroy() {
         ttsHelper.shutdown()
         super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_SCENARIO_INDEX = "extra_scenario_index"
     }
 }

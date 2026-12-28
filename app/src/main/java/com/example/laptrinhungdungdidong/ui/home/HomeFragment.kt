@@ -84,9 +84,12 @@ class HomeFragment : Fragment() {
                 putExtra(com.example.laptrinhungdungdidong.ui.practice.AiWritingActivity.EXTRA_AI_MODE, false)
             })
         }
-        binding.btnOpenSpeaking.setOnClickListener {
-            startActivity(Intent(requireContext(), com.example.laptrinhungdungdidong.ui.practice.PracticeSpeakingActivity::class.java))
-        }
+        binding.btnOpenSpeaking.setOnClickListener { openSpeakingScenario(0) }
+        binding.cardScenarioDaily.setOnClickListener { openSpeakingScenario(0) }
+        binding.cardScenarioInterview.setOnClickListener { openSpeakingScenario(1) }
+        binding.cardScenarioWork.setOnClickListener { openSpeakingScenario(2) }
+        binding.cardScenarioTravel.setOnClickListener { openSpeakingScenario(3) }
+        binding.cardScenarioPresent.setOnClickListener { openSpeakingScenario(4) }
         binding.btnOpenQuiz.setOnClickListener {
             startActivity(Intent(requireContext(), com.example.laptrinhungdungdidong.ui.practice.PracticeQuizActivity::class.java))
         }
@@ -104,6 +107,12 @@ class HomeFragment : Fragment() {
         }
         binding.btnHeaderStreak.setOnClickListener { openStudyTree() }
         binding.cardStudyTreeBanner.setOnClickListener { openStudyTree() }
+    }
+
+    private fun openSpeakingScenario(index: Int) {
+        startActivity(Intent(requireContext(), com.example.laptrinhungdungdidong.ui.practice.PracticeSpeakingActivity::class.java).apply {
+            putExtra(com.example.laptrinhungdungdidong.ui.practice.PracticeSpeakingActivity.EXTRA_SCENARIO_INDEX, index)
+        })
     }
 
     private fun openStudyTree() {
