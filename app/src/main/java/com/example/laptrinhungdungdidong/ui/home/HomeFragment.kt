@@ -31,6 +31,7 @@ class HomeFragment : Fragment() {
     private lateinit var urgentAdapter: UrgentCardAdapter
     private var firstDeckId: Long? = null
     private var firstDeckTitle: String? = null
+    private var lastSessionXp: Int = 0
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -101,8 +102,33 @@ class HomeFragment : Fragment() {
         binding.btnOpenAnalytics.setOnClickListener {
             startActivity(Intent(requireContext(), com.example.laptrinhungdungdidong.ui.practice.LearningAnalyticsActivity::class.java))
         }
-        binding.btnHeaderStreak.setOnClickListener {
-            startActivity(Intent(requireContext(), com.example.laptrinhungdungdidong.ui.tree.StudyTreeActivity::class.java))
+        binding.btnHeaderStreak.setOnClickListener { openStudyTree() }
+        binding.cardStudyTreeBanner.setOnClickListener { openStudyTree() }
+    }
+
+    private fun openStudyTree() {
+        startActivity(Intent(requireContext(), com.example.laptrinhungdungdidong.ui.tree.StudyTreeActivity::class.java).apply {
+            putExtra(com.example.laptrinhungdungdidong.ui.tree.StudyTreeActivity.EXTRA_SESSION_XP, lastSessionXp)
+        })
+    }
+
+    private fun updateHomeTreeBanner(streak: Int) {
+        val b = _binding ?: return
+        val ctx = context ?: return
+        val state = com.example.laptrinhungdungdidong.data.learning.LearningStore.getTreeState(ctx, streak, lastSessionXp)
+        b.bannerStudyTreeView.setGrowth(state.stageInfo.stageIndex)
+        b.tvBannerStreakTitle.text = "${state.stageInfo.stageNameVi} · Giai đoạn ${state.stageInfo.stageIndex + 1}"
+        b.tvBannerStreakSub.text = if (state.stageInfo.stageIndex >= 4) {
+            "Chuỗi ${state.streakDays} ngày · ${state.growthPoints} điểm tăng trưởng"
+        } else {
+            val remaining = (state.stageInfo.nextStagePoints - state.growthPoints).coerceAtLeast(1)
+            "Chuỗi ${state.streakDays} ngày · Còn $remaining điểm lên bậc tiếp theo"
+        }
+        b.pbBannerTree.progress = state.stageInfo.progressPercent
+        b.tvBannerTreeCta.text = if (state.availableDrops > 0) {
+            "Còn ${state.availableDrops} giọt nước · Chạm để tưới cây"
+        } else {
+            "Chạm để xem vườn cây & lộ trình"
         }
     }
 
@@ -148,18 +174,15 @@ class HomeFragment : Fragment() {
             binding.tvHeaderStreak.text = "$streak ngày"
 
             if (streak > 0) {
-                binding.tvBannerStreakTitle.text = "Phong độ tuần này rất tốt!"
-                binding.tvBannerStreakSub.text = "Chuỗi học tập hiện tại: $streak ngày liên tiếp"
                 binding.tvStreakCardTitle.text = "Chuỗi $streak ngày liên tục"
                 binding.tvStreakCardSub.text = "Duy trì ôn tập đều đặn mỗi ngày"
                 binding.tvHeatStreak.text = "$streak ngày liên tiếp"
             } else {
-                binding.tvBannerStreakTitle.text = "Chào mừng bạn mới"
-                binding.tvBannerStreakSub.text = "Bắt đầu học thẻ từ vựng để kích hoạt chuỗi trí nhớ."
                 binding.tvStreakCardTitle.text = "Bắt đầu chuỗi học tập"
                 binding.tvStreakCardSub.text = "Học hôm nay để kích hoạt chuỗi đầu tiên"
                 binding.tvHeatStreak.text = "0 ngày liên tiếp"
             }
+            updateHomeTreeBanner(streak)
         }
     }
 
@@ -260,10 +283,36 @@ class HomeFragment : Fragment() {
                 if (e is kotlinx.coroutines.CancellationException) throw e
             }
 
+            // Sync cloud streak when signed in (non-demo)
+            if (!sessionManager.isDemoMode() && com.example.laptrinhungdungdidong.data.aws.SessionStore.isSignedIn(requireContext())) {
+                val streakFallback = sessionManager.getUser()?.currentStreak ?: 0
+                com.example.laptrinhungdungdidong.data.aws.SessionStore.withFreshToken(requireContext()) { idToken ->
+                    com.example.laptrinhungdungdidong.data.aws.CloudApi().getStreaks(
+                        idToken,
+                        object : com.example.laptrinhungdungdidong.data.aws.CloudApi.JsonCallback {
+                            override fun onSuccess(body: org.json.JSONObject) {
+                                val cloudStreak = body.optInt("currentStreak", streakFallback)
+                                val currentUser = sessionManager.getUser()
+                                if (currentUser != null) {
+                                    sessionManager.saveUser(currentUser.copy(currentStreak = cloudStreak))
+                                }
+                                activity?.runOnUiThread {
+                                    val b = _binding ?: return@runOnUiThread
+                                    b.tvHeaderStreak.text = "$cloudStreak ngày"
+                                    updateHomeTreeBanner(cloudStreak)
+                                }
+                            }
+                            override fun onError(code: Int, message: String) {}
+                        }
+                    )
+                }
+            }
+
             // Real study stats for this user
             try {
                 val sessionsRes = ApiClient.service.getSessionsByUserId(user.id)
                 if (sessionsRes.isSuccessful && sessionsRes.body() != null && sessionsRes.body()!!.isNotEmpty()) {
+                    lastSessionXp = sessionsRes.body()!!.sumOf { it.correctCards } * 10
                     val cutoff = java.util.Calendar.getInstance().apply {
                         add(java.util.Calendar.DAY_OF_YEAR, -7)
                     }.time
@@ -285,6 +334,7 @@ class HomeFragment : Fragment() {
                     binding.tvWeeklyStudyTime.text = "${totalMinutes}p"
                     binding.tvWeeklyStudyTimeSub.text = "$totalMinutes phút"
                 } else {
+                    lastSessionXp = 0
                     binding.tvWeeklyReviewedCards.text = "0"
                     binding.tvWeeklyReviewedSub.text = "+0 thẻ"
                     binding.tvWeeklyAccuracy.text = "0%"
@@ -293,10 +343,12 @@ class HomeFragment : Fragment() {
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                lastSessionXp = 0
                 binding.tvWeeklyReviewedCards.text = "0"
                 binding.tvWeeklyAccuracy.text = "0%"
                 binding.tvWeeklyStudyTime.text = "0p"
             }
+            updateHomeTreeBanner(sessionManager.getUser()?.currentStreak ?: 0)
 
             // Urgent cards
             binding.rvUrgentCards.visibility = View.GONE
