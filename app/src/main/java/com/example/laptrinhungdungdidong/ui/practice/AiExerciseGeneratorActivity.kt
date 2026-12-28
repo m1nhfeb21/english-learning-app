@@ -39,7 +39,7 @@ import com.google.android.material.chip.Chip
 import kotlinx.coroutines.launch
 import java.io.File
 
-class AiExerciseGeneratorActivity : AppCompatActivity() {
+class AiExerciseGeneratorActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActivity() {
 
     private lateinit var binding: ActivityAiExerciseGeneratorBinding
     private lateinit var ttsHelper: TtsHelper

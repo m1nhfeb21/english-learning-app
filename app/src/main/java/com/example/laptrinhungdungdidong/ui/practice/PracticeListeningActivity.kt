@@ -18,7 +18,7 @@ import com.example.laptrinhungdungdidong.utils.CloudExerciseEnricher
 import com.example.laptrinhungdungdidong.utils.TtsHelper
 import kotlinx.coroutines.launch
 
-class PracticeListeningActivity : AppCompatActivity() {
+class PracticeListeningActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActivity() {
 
     private data class ListenQuestion(
         val word: String,

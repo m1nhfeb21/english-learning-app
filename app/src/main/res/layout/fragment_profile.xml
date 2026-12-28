@@ -656,6 +656,62 @@
                         app:trackTint="@color/accent_red_light" />
                 </LinearLayout>
 
+                <!-- Font family: Inter / Manrope / Hệ thống -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Kiểu chữ"
+                        android:textColor="@color/text_primary"
+                        android:textSize="13sp" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="@drawable/bg_pill_blue"
+                        android:padding="2dp">
+
+                        <TextView
+                            android:id="@+id/btnFontFamilyInter"
+                            android:layout_width="wrap_content"
+                            android:layout_height="28dp"
+                            android:background="@drawable/bg_rounded_card"
+                            android:gravity="center"
+                            android:paddingHorizontal="10dp"
+                            android:text="Inter"
+                            android:textColor="@color/primary"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/btnFontFamilyManrope"
+                            android:layout_width="wrap_content"
+                            android:layout_height="28dp"
+                            android:gravity="center"
+                            android:paddingHorizontal="10dp"
+                            android:text="Manrope"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/btnFontFamilySystem"
+                            android:layout_width="wrap_content"
+                            android:layout_height="28dp"
+                            android:gravity="center"
+                            android:paddingHorizontal="10dp"
+                            android:text="Hệ thống"
+                            android:textColor="@color/text_secondary"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
                 <!-- Font size: S M L -->
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -668,7 +724,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Cỡ chữ hiển thị thẻ"
+                        android:text="Cỡ chữ toàn ứng dụng"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp" />
 
@@ -787,7 +843,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
                         android:layout_weight="1"
-                        android:text="Phiên bản Flashcard VN"
+                        android:text="Phiên bản EngBetter"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp" />
 

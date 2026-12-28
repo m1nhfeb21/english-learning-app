@@ -86,7 +86,7 @@ class HistoryFragment : Fragment() {
         rows.sortByDescending { it.first }
         if (rows.isEmpty()) {
             binding.layoutPracticeHistory.addView(android.widget.TextView(ctx).apply {
-                text = "Chưa có bài luyện tập hoặc viết AI nào."
+                text = "Chưa có bài luyện tập hoặc bài viết nào."
                 setTextColor(ctx.getColor(com.example.laptrinhungdungdidong.R.color.text_muted))
                 textSize = 12.5f
                 setPadding(6, 10, 6, 10)

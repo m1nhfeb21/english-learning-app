@@ -26,7 +26,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class AiWritingActivity : AppCompatActivity() {
+class AiWritingActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActivity() {
 
     private lateinit var binding: ActivityAiWritingBinding
     private lateinit var ttsHelper: TtsHelper

@@ -14,7 +14,7 @@ import com.example.laptrinhungdungdidong.R
 import com.example.laptrinhungdungdidong.data.learning.LearningStore
 import com.example.laptrinhungdungdidong.databinding.ActivityPracticeResultBinding
 
-class PracticeResultActivity : AppCompatActivity() {
+class PracticeResultActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActivity() {
 
     private lateinit var binding: ActivityPracticeResultBinding
 

@@ -12,38 +12,106 @@ import android.text.Spanned
 import android.text.style.ForegroundColorSpan
 import android.view.View
 import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
+import com.example.laptrinhungdungdidong.R
 import com.example.laptrinhungdungdidong.data.learning.LearningStore
 import com.example.laptrinhungdungdidong.databinding.ActivityPracticeSpeakingBinding
+import com.example.laptrinhungdungdidong.ui.common.BaseThemedActivity
 import com.example.laptrinhungdungdidong.utils.CloudExerciseEnricher
 import com.example.laptrinhungdungdidong.utils.SpeakingScorer
 import com.example.laptrinhungdungdidong.utils.TtsHelper
 import kotlinx.coroutines.launch
 import java.util.Locale
 
-class PracticeSpeakingActivity : AppCompatActivity() {
+class PracticeSpeakingActivity : BaseThemedActivity() {
 
-    private val prompts = mutableListOf(
-        "I practice speaking English every day." to "Tôi luyện nói tiếng Anh mỗi ngày.",
-        "Could you speak a little more slowly?" to "Bạn có thể nói chậm hơn một chút không?",
-        "Reading books helps me expand my vocabulary." to "Đọc sách giúp tôi mở rộng vốn từ vựng.",
-        "I have a reservation for two tonight." to "Tôi có đặt bàn cho hai người tối nay.",
-        "Consistent effort leads to great success." to "Nỗ lực bền bỉ dẫn đến thành công lớn."
+    private data class Scenario(
+        val chipLabel: String,
+        val fullTitle: String,
+        val contextHint: String,
+        val items: List<Pair<String, String>>
     )
+
+    private val scenarios = listOf(
+        Scenario(
+            chipLabel = "Hằng ngày",
+            fullTitle = "Giao tiếp hằng ngày",
+            contextHint = "Ngữ cảnh: Trò chuyện cùng bạn bè & đồng nghiệp",
+            items = listOf(
+                "Could you speak a little more slowly, please?" to "Bạn có thể nói chậm hơn một chút được không?",
+                "I usually review new vocabulary on the bus to campus." to "Tôi thường ôn từ vựng mới trên xe buýt đến trường.",
+                "Would you like to grab coffee after the lecture?" to "Bạn có muốn đi uống cà phê sau buổi học không?",
+                "Reading English articles every morning keeps me sharp." to "Đọc báo tiếng Anh mỗi sáng giúp tôi nhạy bén hơn.",
+                "Thanks for reminding me about the deadline tomorrow." to "Cảm ơn bạn đã nhắc tôi về hạn chót ngày mai."
+            )
+        ),
+        Scenario(
+            chipLabel = "Phỏng vấn",
+            fullTitle = "Phỏng vấn xin việc",
+            contextHint = "Ngữ cảnh: Trả lời nhà tuyển dụng bằng tiếng Anh",
+            items = listOf(
+                "I enjoy solving practical problems with a collaborative team." to "Tôi thích giải quyết vấn đề thực tế cùng đội nhóm.",
+                "During my internship, I improved API response times significantly." to "Trong kỳ thực tập, tôi đã cải thiện đáng kể tốc độ phản hồi API.",
+                "I am eager to learn new tools and take ownership of my work." to "Tôi luôn sẵn sàng học công cụ mới và chịu trách nhiệm với công việc.",
+                "One of my strengths is staying calm under tight deadlines." to "Một điểm mạnh của tôi là giữ bình tĩnh khi áp lực tiến độ cao.",
+                "Could you tell me more about the engineering culture here?" to "Bạn có thể chia sẻ thêm về văn hóa kỹ thuật ở đây không?"
+            )
+        ),
+        Scenario(
+            chipLabel = "Công sở",
+            fullTitle = "Họp & Làm việc nhóm",
+            contextHint = "Ngữ cảnh: Thảo luận tiến độ dự án trong buổi họp",
+            items = listOf(
+                "Let's align on our main priorities for this sprint." to "Hãy thống nhất các ưu tiên chính cho sprint này nhé.",
+                "I'll share the updated report before the end of the day." to "Tôi sẽ gửi báo cáo cập nhật trước cuối ngày hôm nay.",
+                "Could we schedule a quick follow-up call tomorrow morning?" to "Chúng ta có thể hẹn một cuộc gọi trao đổi nhanh sáng mai không?",
+                "That approach makes sense, though we should check the timeline." to "Hướng đó hợp lý, nhưng chúng ta nên xem lại tiến độ.",
+                "Please let me know if anything blocks your progress." to "Hãy báo cho tôi nếu có vấn đề gì cản trở tiến độ của bạn."
+            )
+        ),
+        Scenario(
+            chipLabel = "Du lịch",
+            fullTitle = "Du lịch & Đặt dịch vụ",
+            contextHint = "Ngữ cảnh: Sân bay, khách sạn và nhà hàng quốc tế",
+            items = listOf(
+                "I have a reservation under the name Minh for two nights." to "Tôi có đặt phòng tên Minh trong hai đêm.",
+                "Excuse me, which gate does the flight to Singapore depart from?" to "Xin lỗi, chuyến bay đi Singapore khởi hành ở cổng nào ạ?",
+                "Could I get a window seat if one is still available?" to "Tôi có thể chọn ghế cạnh cửa sổ nếu còn trống không?",
+                "Is breakfast included in the room rate?" to "Giá phòng đã bao gồm bữa sáng chưa ạ?",
+                "Could we have the bill when you have a moment, please?" to "Khi nào tiện, bạn có thể cho chúng tôi hóa đơn được không?"
+            )
+        ),
+        Scenario(
+            chipLabel = "Thuyết trình",
+            fullTitle = "Thuyết trình học thuật",
+            contextHint = "Ngữ cảnh: Trình bày đồ án và ý tưởng trên lớp",
+            items = listOf(
+                "Today I'd like to walk you through our key research findings." to "Hôm nay tôi muốn trình bày các kết quả nghiên cứu chính.",
+                "Let's take a closer look at the data shown on this chart." to "Hãy xem kỹ hơn số liệu hiển thị trên biểu đồ này.",
+                "To summarize, early feedback helped us refine the user flow." to "Tóm lại, phản hồi sớm đã giúp chúng tôi tối ưu luồng người dùng.",
+                "This solution reduces manual effort by nearly forty percent." to "Giải pháp này giúp giảm gần 40% thao tác thủ công.",
+                "Thank you for listening. I'm happy to answer any questions." to "Cảm ơn các bạn đã lắng nghe. Tôi sẵn sàng giải đáp câu hỏi."
+            )
+        )
+    )
+
+    private var activeScenarioIndex = 0
+    private val prompts = mutableListOf<Pair<String, String>>()
+    private val scored = mutableListOf<Boolean>()
+    private val userAnswers = mutableListOf<String>()
 
     private lateinit var binding: ActivityPracticeSpeakingBinding
     private lateinit var ttsHelper: TtsHelper
     private var currentIndex = 0
     private var score = 0
-    private val scored = MutableList(prompts.size) { false }
-    private val userAnswers = MutableList(prompts.size) { "" }
 
     private val micPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -74,7 +142,12 @@ class PracticeSpeakingActivity : AppCompatActivity() {
 
         ttsHelper = TtsHelper(this)
         binding.btnBack.setOnClickListener { finish() }
-        binding.btnSpeakSample.setOnClickListener { ttsHelper.speak(prompts[currentIndex].first) }
+        binding.btnSpeakSample.setOnClickListener {
+            prompts.getOrNull(currentIndex)?.let { ttsHelper.speak(it.first) }
+        }
+        binding.btnSpeakSlow.setOnClickListener {
+            prompts.getOrNull(currentIndex)?.let { ttsHelper.speak(it.first, slow = true) }
+        }
         binding.btnStartMic.setOnClickListener {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
                 launchSpeechRecognizer()
@@ -86,6 +159,58 @@ class PracticeSpeakingActivity : AppCompatActivity() {
         binding.btnGenerateMore.setOnClickListener { generateMoreSpeaking() }
         binding.btnNext.setOnClickListener { nextPrompt() }
 
+        selectScenario(0)
+    }
+
+    private fun renderScenarioChips() {
+        binding.layoutScenarioChips.removeAllViews()
+        val density = resources.displayMetrics.density
+        val padH = (14 * density).toInt()
+        val padV = (8 * density).toInt()
+        val marginEnd = (8 * density).toInt()
+
+        scenarios.forEachIndexed { idx, scenario ->
+            val active = idx == activeScenarioIndex
+            val chip = TextView(this).apply {
+                text = scenario.chipLabel
+                textSize = 12.5f
+                setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+                setTextColor(getColor(if (active) R.color.primary else R.color.text_secondary))
+                setBackgroundResource(if (active) R.drawable.bg_streak_pill else R.drawable.bg_outline_button)
+                setPadding(padH, padV, padH, padV)
+                isClickable = true
+                isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    this.marginEnd = marginEnd
+                }
+                setOnClickListener {
+                    if (activeScenarioIndex != idx) {
+                        selectScenario(idx)
+                    }
+                }
+            }
+            binding.layoutScenarioChips.addView(chip)
+        }
+    }
+
+    private fun selectScenario(index: Int) {
+        activeScenarioIndex = index.coerceIn(0, scenarios.lastIndex)
+        val scenario = scenarios[activeScenarioIndex]
+        prompts.clear()
+        prompts.addAll(scenario.items)
+        scored.clear()
+        scored.addAll(List(prompts.size) { false })
+        userAnswers.clear()
+        userAnswers.addAll(List(prompts.size) { "" })
+        currentIndex = 0
+        score = 0
+
+        binding.tvScenarioBadge.text = scenario.fullTitle
+        binding.tvContextHint.text = scenario.contextHint
+        renderScenarioChips()
         showPrompt()
     }
 
@@ -123,11 +248,13 @@ class PracticeSpeakingActivity : AppCompatActivity() {
 
     private fun showPrompt() {
         val (en, vi) = prompts[currentIndex]
+        val pct = ((currentIndex + 1) * 100) / prompts.size
         binding.tvCounter.text = "${currentIndex + 1} / ${prompts.size}"
-        binding.progressBar.progress = ((currentIndex + 1) * 100) / prompts.size
+        binding.progressBar.progress = pct
+        binding.tvProgressLabel.text = "$pct%"
         binding.tvSentence.text = en
         binding.tvMeaning.text = vi
-        binding.tvStatus.text = "Nhấn nút micro và đọc rõ câu phía trên."
+        binding.tvStatus.text = "Nhấn nút bên dưới và đọc rõ câu tiếng Anh phía trên."
         binding.tvResult.visibility = View.GONE
         binding.btnNext.text = if (currentIndex >= prompts.lastIndex) "Xem kết quả" else "Câu tiếp theo"
     }
@@ -180,7 +307,7 @@ class PracticeSpeakingActivity : AppCompatActivity() {
         }
         binding.tvResult.text = ssb
         binding.tvResult.visibility = View.VISIBLE
-        binding.tvStatus.text = if (res.passed) "Phát âm tốt!" else "Hãy nghe mẫu và thử đọc lại."
+        binding.tvStatus.text = if (res.passed) "Phát âm rõ ràng!" else "Hãy nghe mẫu và thử đọc lại nhé."
     }
 
     private fun nextPrompt() {

@@ -267,34 +267,94 @@ class ProfileFragment : Fragment() {
             }
         }
 
-        // Segmented direction controls
+        // Segmented direction controls (persisted in UiPreferences)
+        val applyDirectionStyle = { direction: String ->
+            val enVi = direction != com.example.laptrinhungdungdidong.utils.UiPreferences.DIRECTION_VI_EN
+            binding.btnDirectionEnVi.setBackgroundResource(if (enVi) R.drawable.bg_rounded_card else 0)
+            binding.btnDirectionEnVi.setTextColor(resources.getColor(if (enVi) R.color.primary else R.color.text_secondary, null))
+            binding.btnDirectionEnVi.setTypeface(null, if (enVi) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+
+            binding.btnDirectionViEn.setBackgroundResource(if (!enVi) R.drawable.bg_rounded_card else 0)
+            binding.btnDirectionViEn.setTextColor(resources.getColor(if (!enVi) R.color.primary else R.color.text_secondary, null))
+            binding.btnDirectionViEn.setTypeface(null, if (!enVi) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+        }
+        applyDirectionStyle(com.example.laptrinhungdungdidong.utils.UiPreferences.getStudyDirection(ctx))
+
         binding.btnDirectionEnVi.setOnClickListener {
-            binding.btnDirectionEnVi.setBackgroundResource(R.drawable.bg_rounded_card)
-            binding.btnDirectionEnVi.setTextColor(resources.getColor(R.color.primary, null))
-            binding.btnDirectionViEn.setBackgroundResource(0)
-            binding.btnDirectionViEn.setTextColor(resources.getColor(R.color.text_secondary, null))
+            com.example.laptrinhungdungdidong.utils.UiPreferences.setStudyDirection(
+                ctx,
+                com.example.laptrinhungdungdidong.utils.UiPreferences.DIRECTION_EN_VI
+            )
+            applyDirectionStyle(com.example.laptrinhungdungdidong.utils.UiPreferences.DIRECTION_EN_VI)
         }
 
         binding.btnDirectionViEn.setOnClickListener {
-            binding.btnDirectionViEn.setBackgroundResource(R.drawable.bg_rounded_card)
-            binding.btnDirectionViEn.setTextColor(resources.getColor(R.color.primary, null))
-            binding.btnDirectionEnVi.setBackgroundResource(0)
-            binding.btnDirectionEnVi.setTextColor(resources.getColor(R.color.text_secondary, null))
+            com.example.laptrinhungdungdidong.utils.UiPreferences.setStudyDirection(
+                ctx,
+                com.example.laptrinhungdungdidong.utils.UiPreferences.DIRECTION_VI_EN
+            )
+            applyDirectionStyle(com.example.laptrinhungdungdidong.utils.UiPreferences.DIRECTION_VI_EN)
         }
 
-        // Font size S M L
-        val fontButtons = listOf(binding.btnFontS, binding.btnFontM, binding.btnFontL)
-        fontButtons.forEach { btn ->
-            btn.setOnClickListener { selected ->
-                fontButtons.forEach { b ->
-                    if (b == selected) {
-                        b.setBackgroundResource(R.drawable.bg_rounded_card)
-                        b.setTextColor(resources.getColor(R.color.primary, null))
-                    } else {
-                        b.setBackgroundResource(0)
-                        b.setTextColor(resources.getColor(R.color.text_secondary, null))
-                    }
+        // Font family: Inter / Manrope / System (live switch)
+        val familyButtons = listOf(
+            binding.btnFontFamilyInter to com.example.laptrinhungdungdidong.utils.UiPreferences.FONT_INTER,
+            binding.btnFontFamilyManrope to com.example.laptrinhungdungdidong.utils.UiPreferences.FONT_MANROPE,
+            binding.btnFontFamilySystem to com.example.laptrinhungdungdidong.utils.UiPreferences.FONT_SYSTEM
+        )
+        val applyFamilyStyle = { activeKey: String ->
+            familyButtons.forEach { (btn, key) ->
+                val active = key == activeKey
+                btn.setBackgroundResource(if (active) R.drawable.bg_rounded_card else 0)
+                btn.setTextColor(resources.getColor(if (active) R.color.primary else R.color.text_secondary, null))
+                btn.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            }
+        }
+        applyFamilyStyle(com.example.laptrinhungdungdidong.utils.UiPreferences.getFontFamily(ctx))
+        familyButtons.forEach { (btn, key) ->
+            btn.setOnClickListener {
+                val current = com.example.laptrinhungdungdidong.utils.UiPreferences.getFontFamily(ctx)
+                if (current == key) return@setOnClickListener
+                com.example.laptrinhungdungdidong.utils.UiPreferences.setFontFamily(ctx, key)
+                applyFamilyStyle(key)
+                val label = when (key) {
+                    com.example.laptrinhungdungdidong.utils.UiPreferences.FONT_MANROPE -> "Manrope"
+                    com.example.laptrinhungdungdidong.utils.UiPreferences.FONT_SYSTEM -> "Hệ thống"
+                    else -> "Inter"
                 }
+                Toast.makeText(ctx, "Đã đổi kiểu chữ sang $label", Toast.LENGTH_SHORT).show()
+                requireActivity().recreate()
+            }
+        }
+
+        // Font size S M L (app-wide live scaling)
+        val fontButtons = listOf(
+            binding.btnFontS to com.example.laptrinhungdungdidong.utils.UiPreferences.SIZE_SMALL,
+            binding.btnFontM to com.example.laptrinhungdungdidong.utils.UiPreferences.SIZE_MEDIUM,
+            binding.btnFontL to com.example.laptrinhungdungdidong.utils.UiPreferences.SIZE_LARGE
+        )
+        val applySizeStyle = { activeKey: String ->
+            fontButtons.forEach { (btn, key) ->
+                val active = key == activeKey
+                btn.setBackgroundResource(if (active) R.drawable.bg_rounded_card else 0)
+                btn.setTextColor(resources.getColor(if (active) R.color.primary else R.color.text_secondary, null))
+                btn.setTypeface(null, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            }
+        }
+        applySizeStyle(com.example.laptrinhungdungdidong.utils.UiPreferences.getFontSize(ctx))
+        fontButtons.forEach { (btn, key) ->
+            btn.setOnClickListener {
+                val current = com.example.laptrinhungdungdidong.utils.UiPreferences.getFontSize(ctx)
+                if (current == key) return@setOnClickListener
+                com.example.laptrinhungdungdidong.utils.UiPreferences.setFontSize(ctx, key)
+                applySizeStyle(key)
+                val label = when (key) {
+                    com.example.laptrinhungdungdidong.utils.UiPreferences.SIZE_SMALL -> "Nhỏ"
+                    com.example.laptrinhungdungdidong.utils.UiPreferences.SIZE_LARGE -> "Lớn"
+                    else -> "Vừa"
+                }
+                Toast.makeText(ctx, "Đã đổi cỡ chữ: $label", Toast.LENGTH_SHORT).show()
+                requireActivity().recreate()
             }
         }
 

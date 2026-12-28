@@ -18,7 +18,7 @@ import com.example.laptrinhungdungdidong.data.session.SessionManager
 import com.example.laptrinhungdungdidong.databinding.ActivityStudyTreeBinding
 import org.json.JSONObject
 
-class StudyTreeActivity : AppCompatActivity() {
+class StudyTreeActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActivity() {
 
     private lateinit var binding: ActivityStudyTreeBinding
     private var currentStreakDays: Int = 0

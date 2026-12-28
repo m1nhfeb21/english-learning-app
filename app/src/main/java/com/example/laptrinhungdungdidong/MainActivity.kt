@@ -29,10 +29,11 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var sessionManager: SessionManager
+    private var selectedTabId: Int = R.id.nav_home
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -153,11 +154,15 @@ class MainActivity : AppCompatActivity() {
         }
 
         if (savedInstanceState == null) {
+            selectedTabId = R.id.nav_home
             loadFragment(HomeFragment())
+        } else {
+            selectedTabId = savedInstanceState.getInt(KEY_SELECTED_TAB, R.id.nav_home)
         }
 
         binding.bottomNavigation.isItemActiveIndicatorEnabled = false
         binding.bottomNavigation.setOnItemSelectedListener { item ->
+            selectedTabId = item.itemId
             when (item.itemId) {
                 R.id.nav_home -> { loadFragment(HomeFragment()); true }
                 R.id.nav_decks -> { loadFragment(DecksFragment()); true }
@@ -166,6 +171,18 @@ class MainActivity : AppCompatActivity() {
                 else -> false
             }
         }
+        if (savedInstanceState != null && binding.bottomNavigation.selectedItemId != selectedTabId) {
+            binding.bottomNavigation.selectedItemId = selectedTabId
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putInt(KEY_SELECTED_TAB, selectedTabId)
+        super.onSaveInstanceState(outState)
+    }
+
+    companion object {
+        private const val KEY_SELECTED_TAB = "selected_tab_id"
     }
 
     override fun onResume() {

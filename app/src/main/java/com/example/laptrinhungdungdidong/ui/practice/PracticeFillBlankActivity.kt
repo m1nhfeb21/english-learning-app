@@ -17,7 +17,7 @@ import com.example.laptrinhungdungdidong.databinding.ActivityPracticeFillBlankBi
 import com.example.laptrinhungdungdidong.utils.CloudExerciseEnricher
 import kotlinx.coroutines.launch
 
-class PracticeFillBlankActivity : AppCompatActivity() {
+class PracticeFillBlankActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActivity() {
 
     private data class FillQuestion(
         val before: String,

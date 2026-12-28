@@ -31,7 +31,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-class StudyActivity : AppCompatActivity() {
+class StudyActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActivity() {
     private lateinit var binding: ActivityStudyBinding
     private lateinit var ttsHelper: TtsHelper
     private lateinit var recorder: FlashcardRecorder

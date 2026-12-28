@@ -34,7 +34,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
 
-class CreateDeckActivity : AppCompatActivity() {
+class CreateDeckActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActivity() {
 
     private lateinit var binding: ActivityCreateDeckBinding
     private lateinit var ttsHelper: TtsHelper

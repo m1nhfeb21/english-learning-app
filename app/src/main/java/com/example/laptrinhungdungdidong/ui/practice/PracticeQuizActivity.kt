@@ -19,7 +19,7 @@ import com.example.laptrinhungdungdidong.data.session.SessionManager
 import com.example.laptrinhungdungdidong.databinding.ActivityPracticeQuizBinding
 import kotlinx.coroutines.launch
 
-class PracticeQuizActivity : AppCompatActivity() {
+class PracticeQuizActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActivity() {
 
     private data class QuizItem(
         val question: String,

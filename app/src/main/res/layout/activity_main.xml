@@ -34,7 +34,7 @@
         android:minHeight="68dp"
         android:background="@color/surface"
         app:backgroundTint="@color/surface"
-        app:elevation="4dp"
+        app:elevation="0dp"
         app:itemActiveIndicatorStyle="@style/App.BottomNav.ActiveIndicator"
         app:itemIconSize="22dp"
         app:itemIconTint="@color/bottom_nav_color"

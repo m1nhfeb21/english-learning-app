@@ -24,7 +24,7 @@ import java.util.Locale
 import java.util.TimeZone
 import kotlin.math.roundToInt
 
-class LearningAnalyticsActivity : AppCompatActivity() {
+class LearningAnalyticsActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActivity() {
 
     private lateinit var binding: ActivityLearningAnalyticsBinding
 

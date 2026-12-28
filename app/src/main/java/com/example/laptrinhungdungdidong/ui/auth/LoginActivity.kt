@@ -28,7 +28,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
-class LoginActivity : AppCompatActivity() {
+class LoginActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActivity() {
 
     private lateinit var binding: ActivityLoginBinding
     private lateinit var sessionManager: SessionManager

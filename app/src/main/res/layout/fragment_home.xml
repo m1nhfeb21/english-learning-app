@@ -10,7 +10,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingHorizontal="16dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="24dp">
 
         <!-- Top Header Bar -->
         <LinearLayout
@@ -88,12 +90,6 @@
                     android:background="@drawable/bg_pill_gray"
                     android:padding="6dp"
                     android:src="@drawable/ic_profile" />
-
-                <View
-                    android:layout_width="8dp"
-                    android:layout_height="8dp"
-                    android:layout_gravity="top|end"
-                    android:background="@drawable/bg_pill_red" />
             </FrameLayout>
         </LinearLayout>
 
@@ -530,7 +526,7 @@
             android:focusable="true"
             android:foreground="?attr/selectableItemBackground"
             app:cardCornerRadius="16dp"
-            app:cardElevation="2dp">
+            app:cardElevation="0dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -655,7 +651,7 @@
             android:layout_marginTop="12dp"
             app:cardBackgroundColor="@color/surface"
             app:cardCornerRadius="16dp"
-            app:cardElevation="1dp">
+            app:cardElevation="0dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -757,7 +753,7 @@
                 android:layout_weight="1"
                 app:cardBackgroundColor="@color/surface"
                 app:cardCornerRadius="14dp"
-                app:cardElevation="1dp">
+                app:cardElevation="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -809,7 +805,7 @@
                 android:layout_weight="1"
                 app:cardBackgroundColor="@color/surface"
                 app:cardCornerRadius="14dp"
-                app:cardElevation="1dp">
+                app:cardElevation="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -857,7 +853,7 @@
                 android:layout_weight="1"
                 app:cardBackgroundColor="@color/surface"
                 app:cardCornerRadius="14dp"
-                app:cardElevation="1dp">
+                app:cardElevation="0dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -909,7 +905,7 @@
             android:layout_marginTop="12dp"
             app:cardBackgroundColor="@color/surface"
             app:cardCornerRadius="16dp"
-            app:cardElevation="1dp">
+            app:cardElevation="0dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -1021,7 +1017,7 @@
             android:layout_marginTop="12dp"
             app:cardBackgroundColor="@color/surface"
             app:cardCornerRadius="16dp"
-            app:cardElevation="2dp">
+            app:cardElevation="0dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
