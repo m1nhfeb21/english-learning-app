@@ -101,6 +101,9 @@ class HomeFragment : Fragment() {
         binding.btnOpenAnalytics.setOnClickListener {
             startActivity(Intent(requireContext(), com.example.laptrinhungdungdidong.ui.practice.LearningAnalyticsActivity::class.java))
         }
+        binding.btnHeaderStreak.setOnClickListener {
+            startActivity(Intent(requireContext(), com.example.laptrinhungdungdidong.ui.tree.StudyTreeActivity::class.java))
+        }
     }
 
     override fun onResume() {

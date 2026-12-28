@@ -49,9 +49,12 @@
             </LinearLayout>
 
             <LinearLayout
+                android:id="@+id/btnHeaderStreak"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_streak_pill"
+                android:clickable="true"
+                android:focusable="true"
                 android:gravity="center_vertical"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="5dp">

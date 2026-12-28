@@ -76,6 +76,21 @@ class ProfileFragment : Fragment() {
         setupListeners()
         binding.btnEditProfile.setOnClickListener { selectAvatar.launch("image/*") }
         binding.ivUserAvatar.setOnClickListener { selectAvatar.launch("image/*") }
+        val openTree = View.OnClickListener {
+            startActivity(Intent(requireContext(), com.example.laptrinhungdungdidong.ui.tree.StudyTreeActivity::class.java).apply {
+                putExtra(com.example.laptrinhungdungdidong.ui.tree.StudyTreeActivity.EXTRA_SESSION_XP, lastSessionXp)
+            })
+        }
+        binding.btnStatStreak.setOnClickListener(openTree)
+        binding.btnStatXp.setOnClickListener(openTree)
+        binding.tvProfileStreak.setOnClickListener(openTree)
+    }
+
+    private var lastSessionXp = 0
+
+    override fun onResume() {
+        super.onResume()
+        loadUserData()
     }
 
     private fun loadUserData() {
@@ -86,7 +101,28 @@ class ProfileFragment : Fragment() {
             AvatarHelper.load(user.id, binding.ivUserAvatar, viewLifecycleOwner.lifecycleScope)
             val streak = user.currentStreak ?: 0
             binding.tvProfileStreak.text = "$streak ngày"
-            binding.tvStreakCount.text = "🔥 $streak"
+            binding.tvStreakCount.text = "$streak"
+
+            if (!sessionManager.isDemoMode() && com.example.laptrinhungdungdidong.data.aws.SessionStore.isSignedIn(requireContext())) {
+                com.example.laptrinhungdungdidong.data.aws.SessionStore.withFreshToken(requireContext()) { idToken ->
+                    com.example.laptrinhungdungdidong.data.aws.CloudApi().getStreaks(
+                        idToken,
+                        object : com.example.laptrinhungdungdidong.data.aws.CloudApi.JsonCallback {
+                            override fun onSuccess(body: org.json.JSONObject) {
+                                val cloudStreak = body.optInt("currentStreak", streak)
+                                sessionManager.saveUser(user.copy(currentStreak = cloudStreak))
+                                activity?.runOnUiThread {
+                                    if (_binding != null) {
+                                        binding.tvProfileStreak.text = "$cloudStreak ngày"
+                                        binding.tvStreakCount.text = "$cloudStreak"
+                                    }
+                                }
+                            }
+                            override fun onError(code: Int, message: String) {}
+                        }
+                    )
+                }
+            }
 
             val limit = user.dailyNewCardsLimit ?: 20
             binding.sbDailyLimit.progress = limit
@@ -100,17 +136,22 @@ class ProfileFragment : Fragment() {
                     if (sessionsRes.isSuccessful && sessionsRes.body() != null && sessionsRes.body()!!.isNotEmpty()) {
                         val sessions = sessionsRes.body()!!
                         val totalMastered = sessions.sumOf { it.correctCards }
-                        val xp = totalMastered * 10
+                        lastSessionXp = totalMastered * 10
+                        val totalXp = com.example.laptrinhungdungdidong.data.learning.LearningStore.computeTotalXp(requireContext(), lastSessionXp)
                         binding.tvMasteredStat.text = "$totalMastered"
-                        binding.tvXpStat.text = "$xp XP"
+                        binding.tvXpStat.text = "$totalXp XP"
                     } else {
+                        lastSessionXp = 0
+                        val totalXp = com.example.laptrinhungdungdidong.data.learning.LearningStore.computeTotalXp(requireContext(), 0)
                         binding.tvMasteredStat.text = "0"
-                        binding.tvXpStat.text = "0 XP"
+                        binding.tvXpStat.text = "$totalXp XP"
                     }
                 } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                    lastSessionXp = 0
+                    val totalXp = com.example.laptrinhungdungdidong.data.learning.LearningStore.computeTotalXp(requireContext(), 0)
                     binding.tvMasteredStat.text = "0"
-                    binding.tvXpStat.text = "0 XP"
+                    binding.tvXpStat.text = "$totalXp XP"
                 }
             }
         }

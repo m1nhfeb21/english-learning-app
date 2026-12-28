@@ -102,4 +102,25 @@ class LearningFeaturesTest {
         assertEquals(3, dictOnly.questions.size)
         assertTrue(dictOnly.questions.all { it.format == "DICTATION" && it.correctAnswer.isNotBlank() })
     }
+
+    @Test
+    fun treeStageProgression_coversAllFiveStages() {
+        val s0 = com.example.laptrinhungdungdidong.data.learning.LearningStore.computeTreeStage(0)
+        val s1 = com.example.laptrinhungdungdidong.data.learning.LearningStore.computeTreeStage(60)
+        val s2 = com.example.laptrinhungdungdidong.data.learning.LearningStore.computeTreeStage(200)
+        val s3 = com.example.laptrinhungdungdidong.data.learning.LearningStore.computeTreeStage(450)
+        val s4 = com.example.laptrinhungdungdidong.data.learning.LearningStore.computeTreeStage(800)
+
+        assertEquals(0, s0.stageIndex)
+        assertEquals("Hạt mầm", s0.stageNameVi)
+        assertEquals(1, s1.stageIndex)
+        assertEquals("Mầm non", s1.stageNameVi)
+        assertEquals(2, s2.stageIndex)
+        assertEquals("Cây con", s2.stageNameVi)
+        assertEquals(3, s3.stageIndex)
+        assertEquals("Cây trưởng thành", s3.stageNameVi)
+        assertEquals(4, s4.stageIndex)
+        assertEquals("Cây nở hoa", s4.stageNameVi)
+        assertEquals(100, s4.progressPercent)
+    }
 }

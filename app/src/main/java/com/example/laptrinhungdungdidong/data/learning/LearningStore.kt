@@ -55,12 +55,31 @@ data class SavedVocabItem(
     val timestampMs: Long = System.currentTimeMillis()
 )
 
+data class TreeStageInfo(
+    val stageIndex: Int,
+    val stageNameVi: String,
+    val stageMinPoints: Int,
+    val nextStagePoints: Int,
+    val progressPercent: Int
+)
+
+data class TreeState(
+    val streakDays: Int,
+    val totalXp: Int,
+    val waterings: Int,
+    val totalEarnedDrops: Int,
+    val availableDrops: Int,
+    val growthPoints: Int,
+    val stageInfo: TreeStageInfo
+)
+
 object LearningStore {
     private const val PREFS_PREFIX = "learning_store_user_"
     private const val KEY_ATTEMPTS = "practice_attempts"
     private const val KEY_WRITING = "writing_reviews"
     private const val KEY_WORDS = "word_analytics"
     private const val KEY_SCANNED = "scanned_vocab_items"
+    private const val KEY_TREE_WATERINGS = "tree_waterings"
     private const val MAX_HISTORY = 30
     private const val MAX_SCANNED = 60
 
@@ -191,6 +210,57 @@ object LearningStore {
             gson.fromJson(json, type) ?: emptyList()
         } catch (_: Exception) {
             emptyList()
+        }
+    }
+
+    fun computeTotalXp(context: Context, extraSessionXp: Int = 0): Int {
+        val attemptsXp = getPracticeAttempts(context).sumOf { it.score * 10 }
+        val writingXp = getWritingReviews(context).sumOf { (it.score / 2).coerceAtLeast(15) }
+        val reviewXp = getSummary(context).totalReviews * 5
+        return (attemptsXp + writingXp + reviewXp + extraSessionXp).coerceAtLeast(0)
+    }
+
+    fun getTreeWaterings(context: Context): Int =
+        prefs(context).getInt(KEY_TREE_WATERINGS, 0).coerceAtLeast(0)
+
+    fun waterTree(context: Context, maxDrops: Int): Boolean {
+        val current = getTreeWaterings(context)
+        if (current >= maxDrops) return false
+        prefs(context).edit().putInt(KEY_TREE_WATERINGS, current + 1).apply()
+        return true
+    }
+
+    fun getTreeState(context: Context, streakDays: Int, extraSessionXp: Int = 0): TreeState {
+        val safeStreak = streakDays.coerceAtLeast(0)
+        val totalXp = computeTotalXp(context, extraSessionXp)
+        val attemptsCount = getPracticeAttempts(context).size
+        val writingCount = getWritingReviews(context).size
+        val totalReviews = getSummary(context).totalReviews
+        val waterings = getTreeWaterings(context)
+
+        val totalEarnedDrops = 2 + safeStreak + attemptsCount + writingCount + (totalReviews / 5)
+        val availableDrops = (totalEarnedDrops - waterings).coerceAtLeast(0)
+        val growthPoints = totalXp + safeStreak * 30 + waterings * 15
+        val stageInfo = computeTreeStage(growthPoints)
+        return TreeState(
+            streakDays = safeStreak,
+            totalXp = totalXp,
+            waterings = waterings,
+            totalEarnedDrops = totalEarnedDrops,
+            availableDrops = availableDrops,
+            growthPoints = growthPoints,
+            stageInfo = stageInfo
+        )
+    }
+
+    fun computeTreeStage(growthPoints: Int): TreeStageInfo {
+        val pts = growthPoints.coerceAtLeast(0)
+        return when {
+            pts < 50 -> TreeStageInfo(0, "Hạt mầm", 0, 50, (pts * 100 / 50).coerceIn(0, 100))
+            pts < 150 -> TreeStageInfo(1, "Mầm non", 50, 150, ((pts - 50) * 100 / 100).coerceIn(0, 100))
+            pts < 350 -> TreeStageInfo(2, "Cây con", 150, 350, ((pts - 150) * 100 / 200).coerceIn(0, 100))
+            pts < 700 -> TreeStageInfo(3, "Cây trưởng thành", 350, 700, ((pts - 350) * 100 / 350).coerceIn(0, 100))
+            else -> TreeStageInfo(4, "Cây nở hoa", 700, 700, 100)
         }
     }
 }
