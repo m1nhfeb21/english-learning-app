@@ -4,12 +4,14 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.util.Base64
 import org.json.JSONObject
+import com.example.laptrinhungdungdidong.data.aws.SessionStore
 import com.example.laptrinhungdungdidong.data.models.UserResponse
 import com.google.gson.Gson
 
 class SessionManager(context: Context) {
+    private val appContext: Context = context.applicationContext
     private val prefs: SharedPreferences =
-        context.getSharedPreferences("flashcard_session", Context.MODE_PRIVATE)
+        appContext.getSharedPreferences("flashcard_session", Context.MODE_PRIVATE)
     private val gson = Gson()
 
     companion object {
@@ -58,6 +60,10 @@ class SessionManager(context: Context) {
         if (isDemoMode()) {
             return prefs.getBoolean(KEY_IS_LOGGED_IN, false) && getUser() != null
         }
+        if (SessionStore.isSignedIn(appContext) && getUser() != null) {
+            return !SessionStore.isTokenExpiringSoon(appContext) ||
+                SessionStore.getRefreshToken(appContext).isNotEmpty()
+        }
         // A stale JWT should go back to the login screen rather than failing every API request.
         val token = getAuthToken() ?: return false
         val notExpired = try {
@@ -74,6 +80,7 @@ class SessionManager(context: Context) {
     }
 
     fun logout() {
+        SessionStore.clear(appContext)
         prefs.edit().clear().apply()
     }
 }

@@ -1,7 +1,7 @@
 <resources>
-    <string name="app_name">FLASHCARD VN</string>
+    <string name="app_name">EngBetter</string>
     <string name="tab_home">Trang chủ</string>
-    <string name="tab_decks">Bộ Thẻ</string>
-    <string name="tab_history">Lịch sử</string>
-    <string name="tab_profile">Tôi</string>
+    <string name="tab_decks">Từ vựng</string>
+    <string name="tab_history">Tiến độ</string>
+    <string name="tab_profile">Hồ sơ</string>
 </resources>

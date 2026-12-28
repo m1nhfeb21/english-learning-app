@@ -38,6 +38,20 @@ class PracticeResultActivity : AppCompatActivity() {
 
         LearningStore.savePracticeAttempt(this, type, score, total)
 
+        if (!com.example.laptrinhungdungdidong.data.session.SessionManager(this).isDemoMode() &&
+            com.example.laptrinhungdungdidong.data.aws.SessionStore.isSignedIn(this)
+        ) {
+            com.example.laptrinhungdungdidong.data.aws.SessionStore.withFreshToken(this) { idToken ->
+                com.example.laptrinhungdungdidong.data.aws.CloudApi().recordAttempt(
+                    idToken, type, score, total,
+                    object : com.example.laptrinhungdungdidong.data.aws.CloudApi.JsonCallback {
+                        override fun onSuccess(body: org.json.JSONObject) {}
+                        override fun onError(code: Int, message: String) {}
+                    }
+                )
+            }
+        }
+
         binding.tvResultType.text = "KẾT QUẢ · ${type.uppercase()}"
         binding.tvResultScore.text = "$score / $total"
         val pct = score * 100 / total

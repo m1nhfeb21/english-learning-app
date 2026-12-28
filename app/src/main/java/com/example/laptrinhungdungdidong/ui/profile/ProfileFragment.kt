@@ -101,16 +101,16 @@ class ProfileFragment : Fragment() {
                         val sessions = sessionsRes.body()!!
                         val totalMastered = sessions.sumOf { it.correctCards }
                         val xp = totalMastered * 10
-                        binding.tvMasteredStat.text = "🎴 $totalMastered"
-                        binding.tvXpStat.text = "⚡ $xp"
+                        binding.tvMasteredStat.text = "$totalMastered"
+                        binding.tvXpStat.text = "$xp XP"
                     } else {
-                        binding.tvMasteredStat.text = "🎴 0"
-                        binding.tvXpStat.text = "⚡ 0"
+                        binding.tvMasteredStat.text = "0"
+                        binding.tvXpStat.text = "0 XP"
                     }
                 } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                    binding.tvMasteredStat.text = "🎴 0"
-                    binding.tvXpStat.text = "⚡ 0"
+                    binding.tvMasteredStat.text = "0"
+                    binding.tvXpStat.text = "0 XP"
                 }
             }
         }
@@ -165,6 +165,7 @@ class ProfileFragment : Fragment() {
                 requestNotifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
                 DailyReminderScheduler.save(ctx, checked, h, m)
+                syncReminderToAws(ctx, checked, h, m)
                 Toast.makeText(ctx, if (checked) "Đã bật nhắc học lúc ${String.format(Locale.US, "%02d:%02d", h, m)}" else "Đã tắt nhắc học", Toast.LENGTH_SHORT).show()
             }
         }
@@ -175,6 +176,7 @@ class ProfileFragment : Fragment() {
                 { _, selectedHour, selectedMinute ->
                     binding.tvReminderTime.text = String.format(Locale.US, "%02d:%02d", selectedHour, selectedMinute)
                     DailyReminderScheduler.save(ctx, binding.swDailyReminder.isChecked, selectedHour, selectedMinute)
+                    syncReminderToAws(ctx, binding.swDailyReminder.isChecked, selectedHour, selectedMinute)
                 },
                 DailyReminderScheduler.getHour(ctx),
                 DailyReminderScheduler.getMinute(ctx),
@@ -255,6 +257,19 @@ class ProfileFragment : Fragment() {
             } finally {
                 if (_binding != null) binding.btnEditProfile.isEnabled = true
             }
+        }
+    }
+
+    private fun syncReminderToAws(ctx: android.content.Context, enabled: Boolean, hour: Int, minute: Int) {
+        if (sessionManager.isDemoMode() || !com.example.laptrinhungdungdidong.data.aws.SessionStore.isSignedIn(ctx)) return
+        com.example.laptrinhungdungdidong.data.aws.SessionStore.withFreshToken(ctx) { idToken ->
+            com.example.laptrinhungdungdidong.data.aws.CloudApi().updateReminder(
+                idToken, enabled, hour, minute, "Asia/Ho_Chi_Minh",
+                object : com.example.laptrinhungdungdidong.data.aws.CloudApi.JsonCallback {
+                    override fun onSuccess(body: org.json.JSONObject) {}
+                    override fun onError(code: Int, message: String) {}
+                }
+            )
         }
     }
 

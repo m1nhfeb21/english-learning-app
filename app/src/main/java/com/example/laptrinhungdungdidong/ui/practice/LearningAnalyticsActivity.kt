@@ -42,6 +42,36 @@ class LearningAnalyticsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         renderAnalytics()
+        syncFromAwsAnalytics()
+    }
+
+    private fun syncFromAwsAnalytics() {
+        if (com.example.laptrinhungdungdidong.data.session.SessionManager(this).isDemoMode() ||
+            !com.example.laptrinhungdungdidong.data.aws.SessionStore.isSignedIn(this)
+        ) return
+        com.example.laptrinhungdungdidong.data.aws.SessionStore.withFreshToken(this) { idToken ->
+            com.example.laptrinhungdungdidong.data.aws.CloudApi().getFlashcardAnalytics(
+                idToken,
+                object : com.example.laptrinhungdungdidong.data.aws.CloudApi.JsonCallback {
+                    override fun onSuccess(body: org.json.JSONObject) {
+                        runOnUiThread {
+                            if (isDestroyed || isFinishing) return@runOnUiThread
+                            val sessions = body.optInt("totalSessions", 0)
+                            val reviews = body.optInt("totalReviews", 0)
+                            if (sessions > 0 || reviews > 0) {
+                                val acc = body.optDouble("overallAccuracy", 0.0)
+                                val avgMs = body.optInt("avgDecisionMs", 0)
+                                binding.tvTotalSessions.text = sessions.toString()
+                                binding.tvAccuracy.text = String.format(Locale.US, "%.0f%%", acc)
+                                binding.tvAvgTime.text = String.format(Locale.US, "%.1fs", avgMs / 1000.0)
+                                binding.tvSummaryStatus.text = "Đồng bộ AWS · $sessions phiên học ($reviews lượt ôn thẻ)."
+                            }
+                        }
+                    }
+                    override fun onError(code: Int, message: String) {}
+                }
+            )
+        }
     }
 
     private fun renderAnalytics() {

@@ -1,48 +1,48 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Brand colors -->
-    <color name="primary">#9C1C40</color>
-    <color name="primary_dark">#78132F</color>
-    <color name="primary_light">#C23158</color>
-    <color name="primary_container">#FFEBF0</color>
+    <!-- EngBetter Minimalist EdTech Palette: Warm Off-White + Deep Navy + Subtle Forest Green -->
+    <color name="primary">#167956</color>
+    <color name="primary_dark">#115E43</color>
+    <color name="primary_light">#2B936E</color>
+    <color name="primary_container">#E8F4EE</color>
     <color name="on_primary">#FFFFFF</color>
 
-    <color name="accent_red">#E53935</color>
-    <color name="accent_red_light">#FFEBEE</color>
+    <color name="accent_red">#C2410C</color>
+    <color name="accent_red_light">#FDEEE7</color>
 
-    <!-- Backgrounds & Surfaces -->
-    <color name="background">#F7F8FA</color>
+    <!-- Warm Off-White Backgrounds & Crisp Surfaces -->
+    <color name="background">#FAF9F6</color>
     <color name="surface">#FFFFFF</color>
     <color name="surface_card">#FFFFFF</color>
-    <color name="surface_variant">#F3F4F6</color>
-    <color name="surface_stroke">#E5E7EB</color>
+    <color name="surface_variant">#F3F2EE</color>
+    <color name="surface_stroke">#E6E4DD</color>
 
-    <!-- Text colors -->
-    <color name="text_primary">#1E1E24</color>
-    <color name="text_secondary">#6B7280</color>
-    <color name="text_muted">#9CA3AF</color>
+    <!-- Deep Navy Typography -->
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#475569</color>
+    <color name="text_muted">#94A3B8</color>
     <color name="text_white">#FFFFFF</color>
 
-    <!-- Chips and Badges -->
-    <color name="badge_blue_bg">#EEF2FF</color>
-    <color name="badge_blue_text">#4F46E5</color>
-    <color name="badge_purple_bg">#F5F3FF</color>
-    <color name="badge_purple_text">#7C3AED</color>
-    <color name="badge_pink_bg">#FDF2F8</color>
-    <color name="badge_pink_text">#DB2777</color>
-    <color name="badge_amber_bg">#FEF3C7</color>
-    <color name="badge_amber_text">#D97706</color>
-    <color name="badge_green_bg">#ECFDF5</color>
-    <color name="badge_green_text">#059669</color>
-    <color name="badge_red_bg">#FEE2E2</color>
-    <color name="badge_red_text">#DC2626</color>
+    <!-- Muted EdTech Chips and Badges -->
+    <color name="badge_blue_bg">#EFF4F9</color>
+    <color name="badge_blue_text">#1E3A5F</color>
+    <color name="badge_purple_bg">#F3F2EE</color>
+    <color name="badge_purple_text">#334155</color>
+    <color name="badge_pink_bg">#FEF2F2</color>
+    <color name="badge_pink_text">#B91C1C</color>
+    <color name="badge_amber_bg">#FEF6E7</color>
+    <color name="badge_amber_text">#B45309</color>
+    <color name="badge_green_bg">#E8F4EE</color>
+    <color name="badge_green_text">#167956</color>
+    <color name="badge_red_bg">#FEF2F2</color>
+    <color name="badge_red_text">#B91C1C</color>
 
-    <!-- Heatmap colors -->
-    <color name="heat_none">#E5E7EB</color>
-    <color name="heat_low">#FDE8ED</color>
-    <color name="heat_med">#F7A4B9</color>
-    <color name="heat_high">#E8456D</color>
-    <color name="heat_max">#9C1C40</color>
+    <!-- Sage Heatmap colors -->
+    <color name="heat_none">#EAE8E1</color>
+    <color name="heat_low">#D1EDE0</color>
+    <color name="heat_med">#7CCBA8</color>
+    <color name="heat_high">#2E966C</color>
+    <color name="heat_max">#167956</color>
 
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>

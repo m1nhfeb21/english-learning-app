@@ -199,6 +199,7 @@ class AiWritingActivity : AppCompatActivity() {
     }
 
     private fun renderWritingHistory() {
+        syncWritingHistoryFromAws()
         binding.layoutWritingHistory.removeAllViews()
         val list = LearningStore.getWritingReviews(this)
         if (list.isEmpty()) {
@@ -307,11 +308,11 @@ class AiWritingActivity : AppCompatActivity() {
         }
         val etUrl = EditText(this).apply {
             hint = "Custom Base URL (tuỳ chọn, vd: 9router)"
-            setText(GeminiVisionScanner.getCustomBaseUrl(this@AiWritingActivity))
+            setText(GeminiVisionScanner.getCustomBaseUrl(this@AiWritingActivity).ifBlank { "https://9router.onprem.site/v1" })
         }
         val etModel = EditText(this).apply {
             hint = "Model (tuỳ chọn, vd: gpt-4o-mini)"
-            setText(GeminiVisionScanner.getCustomModel(this@AiWritingActivity))
+            setText(GeminiVisionScanner.getCustomModel(this@AiWritingActivity).ifBlank { "cx/gpt-5.6-sol" })
         }
         box.addView(etKey)
         box.addView(etUrl)
@@ -319,7 +320,7 @@ class AiWritingActivity : AppCompatActivity() {
 
         AlertDialog.Builder(this)
             .setTitle("Cấu hình AI Cloud")
-            .setMessage("Để trống nếu muốn dùng bộ kiểm tra ngữ pháp Offline miễn phí.")
+            .setMessage("Dán API key vào ô đầu tiên (key 9router/OpenRouter/Gemini). Base URL và Model đã điền sẵn theo 9router; để trống cả 3 ô nếu muốn dùng bộ kiểm tra offline.")
             .setView(box)
             .setPositiveButton("Lưu") { _, _ ->
                 GeminiVisionScanner.saveConfig(
@@ -332,6 +333,40 @@ class AiWritingActivity : AppCompatActivity() {
             }
             .setNegativeButton("Huỷ", null)
             .show()
+    }
+
+    private fun syncWritingHistoryFromAws() {
+        if (com.example.laptrinhungdungdidong.data.session.SessionManager(this).isDemoMode() ||
+            !com.example.laptrinhungdungdidong.data.aws.SessionStore.isSignedIn(this)
+        ) return
+        com.example.laptrinhungdungdidong.data.aws.SessionStore.withFreshToken(this) { idToken ->
+            com.example.laptrinhungdungdidong.data.aws.CloudApi().getWritingHistory(
+                idToken,
+                object : com.example.laptrinhungdungdidong.data.aws.CloudApi.JsonCallback {
+                    override fun onSuccess(body: org.json.JSONObject) {
+                        val arr = body.optJSONArray("items") ?: return
+                        runOnUiThread {
+                            if (isDestroyed || isFinishing) return@runOnUiThread
+                            if (arr.length() > 0 && LearningStore.getWritingReviews(this@AiWritingActivity).isEmpty()) {
+                                val first = arr.optJSONObject(0) ?: return@runOnUiThread
+                                val rec = WritingReviewRecord(
+                                    prompt = first.optString("prompt", ""),
+                                    originalText = first.optString("userText", ""),
+                                    correctedText = first.optString("correctedText", ""),
+                                    score = first.optInt("score", 0),
+                                    grammarDetails = emptyList(),
+                                    spellingDetails = emptyList(),
+                                    overallFeedbackVi = first.optString("overallFeedbackVi", ""),
+                                    providerLabel = "AWS AI · 9router"
+                                )
+                                LearningStore.saveWritingReview(this@AiWritingActivity, rec)
+                            }
+                        }
+                    }
+                    override fun onError(code: Int, message: String) {}
+                }
+            )
+        }
     }
 
     override fun onDestroy() {

@@ -8,9 +8,14 @@ import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import android.text.style.StrikethroughSpan
 import android.text.style.StyleSpan
+import com.example.laptrinhungdungdidong.data.aws.CloudApi
+import com.example.laptrinhungdungdidong.data.aws.SessionStore
 import com.example.laptrinhungdungdidong.data.learning.ErrorDetail
+import com.example.laptrinhungdungdidong.data.session.SessionManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.resume
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -63,7 +68,29 @@ object AiWritingEvaluator {
         Triple("intresting", "interesting", "Thiếu chữ 'e' sau 't'."),
         Triple("alway", "always", "Trạng từ 'always' luôn có chữ 's' ở cuối."),
         Triple("everday", "everyday", "Viết đúng là 'every day' (mỗi ngày) hoặc 'everyday' (tính từ)."),
-        Triple("english", "English", "Tên ngôn ngữ 'English' luôn viết hoa chữ cái đầu.")
+        Triple("english", "English", "Tên ngôn ngữ 'English' luôn viết hoa chữ cái đầu."),
+        Triple("hotell", "hotel", "Từ 'hotel' chỉ có một chữ 'l' ở cuối."),
+        Triple("travell", "travel", "Từ 'travel' chỉ có một chữ 'l' ở cuối."),
+        Triple("freinds", "friends", "Sai thứ tự 'ei' → 'ie' trong từ 'friend'."),
+        Triple("resturant", "restaurant", "Viết đúng là 'restaurant'."),
+        Triple("thier", "their", "Viết đúng là 'their' (của họ)."),
+        Triple("wierd", "weird", "Viết đúng là 'weird'."),
+        Triple("seperate", "separate", "Viết đúng là 'separate' (có 'para' ở giữa)."),
+        Triple("adress", "address", "Từ 'address' có hai chữ 'd' và hai chữ 's'."),
+        Triple("begining", "beginning", "Gấp đôi phụ âm 'n' trước '-ing'."),
+        Triple("enviroment", "environment", "Thiếu chữ 'n' trước 'm': 'environment'."),
+        Triple("goverment", "government", "Thiếu chữ 'n' trước 'm': 'government'."),
+        Triple("comunicate", "communicate", "Từ 'communicate' có hai chữ 'm'."),
+        Triple("excersise", "exercise", "Viết đúng là 'exercise'."),
+        Triple("accomodation", "accommodation", "Từ 'accommodation' có hai chữ 'c' và hai chữ 'm'."),
+        Triple("necesary", "necessary", "Từ 'necessary' có một chữ 'c' và hai chữ 's'."),
+        Triple("sucess", "success", "Từ 'success' có hai chữ 'c' và hai chữ 's'."),
+        Triple("experiance", "experience", "Đuôi đúng là '-ence'."),
+        Triple("knowlege", "knowledge", "Thiếu chữ 'd' trong 'knowledge'."),
+        Triple("libary", "library", "Viết đúng là 'library'."),
+        Triple("oppurtunity", "opportunity", "Viết đúng là 'opportunity'."),
+        Triple("wich", "which", "Viết đúng là 'which'."),
+        Triple("truely", "truly", "Viết đúng là 'truly' (bỏ chữ 'e').")
     )
 
     private data class GrammarRule(
@@ -195,12 +222,105 @@ object AiWritingEvaluator {
         )
     )
 
+    private val PAST_MARKER = Regex(
+        "\\b(yesterday|last\\s+(night|week|weekend|month|year|summer|monday|tuesday|wednesday|thursday|friday|saturday|sunday)|\\d+\\s+(days?|weeks?|months?|years?)\\s+ago|ago|in\\s+(19|20)\\d\\d)\\b",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val WRONG_PAST = mapOf(
+        "buyed" to "bought", "drinked" to "drank", "goed" to "went", "eated" to "ate",
+        "taked" to "took", "maked" to "made", "comed" to "came", "getted" to "got",
+        "gived" to "gave", "writed" to "wrote", "meeted" to "met", "spended" to "spent",
+        "haved" to "had", "runned" to "ran", "swimmed" to "swam", "thinked" to "thought",
+        "teached" to "taught", "speaked" to "spoke", "forgetted" to "forgot", "seed" to "saw"
+    )
+
+    private val PAST_VERBS = mapOf(
+        "travel" to "traveled", "stay" to "stayed", "buy" to "bought", "drink" to "drank",
+        "go" to "went", "eat" to "ate", "see" to "saw", "have" to "had", "make" to "made",
+        "take" to "took", "come" to "came", "get" to "got", "give" to "gave", "write" to "wrote",
+        "meet" to "met", "visit" to "visited", "play" to "played", "watch" to "watched",
+        "work" to "worked", "study" to "studied", "enjoy" to "enjoyed", "like" to "liked",
+        "love" to "loved", "want" to "wanted", "decide" to "decided", "arrive" to "arrived",
+        "spend" to "spent", "walk" to "walked", "cook" to "cooked", "swim" to "swam",
+        "run" to "ran", "learn" to "learned", "help" to "helped", "talk" to "talked",
+        "call" to "called", "start" to "started", "finish" to "finished", "feel" to "felt"
+    )
+
+    private val PRONOUN_VERB = Regex(
+        "\\b(I|we|they|he|she|you)\\s+(" + PAST_VERBS.keys.joinToString("|") + ")\\b",
+        RegexOption.IGNORE_CASE
+    )
+
+    private val SINGULAR_WERE = Regex(
+        "\\b(it|weather|trip|hotel|food|day|weekend|movie|test|lesson|place|party|meal|journey)\\s+were\\b",
+        RegexOption.IGNORE_CASE
+    )
+    private val IT_ARE = Regex("\\bit\\s+are\\b", RegexOption.IGNORE_CASE)
+    private val EVER_HAS = Regex("\\b(I|we|you|they)\\s+ever\\s+has\\b", RegexOption.IGNORE_CASE)
+
+    private fun applyContextRules(text: String, errors: MutableList<ErrorDetail>): String {
+        val textHasPast = PAST_MARKER.containsMatchIn(text)
+        val sentences = text.split(Regex("(?<=[.!?])\\s+"))
+        val fixed = sentences.map { sentence ->
+            var s = sentence
+            for ((wrong, right) in WRONG_PAST) {
+                val re = Regex("\\b$wrong\\b", RegexOption.IGNORE_CASE)
+                if (re.containsMatchIn(s)) {
+                    errors.add(ErrorDetail(wrong, right, "Đây là động từ bất quy tắc; dạng quá khứ của nó là \"$right\" (không thêm -ed)."))
+                    s = re.replace(s, right)
+                }
+            }
+            if (PAST_MARKER.containsMatchIn(s)) {
+                s = PRONOUN_VERB.replace(s) { m ->
+                    val verb = m.groupValues[2].lowercase()
+                    val past = PAST_VERBS[verb]
+                    if (past == null) {
+                        m.value
+                    } else {
+                        errors.add(ErrorDetail(m.groupValues[2], past, "Câu có dấu hiệu quá khứ (yesterday / last ... / ago) nên động từ \"$verb\" phải chia quá khứ đơn: \"$past\"."))
+                        m.groupValues[1] + " " + past
+                    }
+                }
+            }
+            s
+        }
+        var result = fixed.joinToString(" ")
+
+        result = SINGULAR_WERE.replace(result) { m ->
+            errors.add(ErrorDetail("were", "was", "Chủ ngữ \"${m.groupValues[1]}\" là danh từ số ít (không đếm được) nên phải dùng \"was\"."))
+            m.groupValues[1] + " was"
+        }
+        result = IT_ARE.replace(result) { m ->
+            val be = if (textHasPast) "was" else "is"
+            errors.add(ErrorDetail("are", be, "Chủ ngữ \"it\" là số ít nên dùng \"$be\", không dùng \"are\"."))
+            m.value.substring(0, 2) + " " + be
+        }
+        result = EVER_HAS.replace(result) { m ->
+            errors.add(ErrorDetail(m.value, m.groupValues[1] + " have ever had", "Thì hiện tại hoàn thành: have + V3 (had). Với I/we/you/they dùng \"have\", không dùng \"has\"."))
+            m.groupValues[1] + " have ever had"
+        }
+        return result
+    }
+
     suspend fun evaluate(context: Context, prompt: String, text: String): WritingEvaluationResult =
         withContext(Dispatchers.IO) {
+            var notice: String? = null
+
+            // Priority 1: Live AWS Lambda backend powered by 9router (cx/gpt-5.6-sol) using Cognito id_token.
+            if (!SessionManager(context).isDemoMode() && SessionStore.isSignedIn(context)) {
+                try {
+                    val awsResult = evaluateWithAwsLambda(context, prompt, text)
+                    if (awsResult != null) return@withContext awsResult
+                } catch (e: Exception) {
+                    notice = "AWS AI tạm thời chưa phản hồi (${e.message}), đang thử nguồn dự phòng."
+                }
+            }
+
+            // Priority 2: User-configured custom API key / OpenRouter / Gemini.
             val apiKey = GeminiVisionScanner.getApiKey(context)
             val customUrl = GeminiVisionScanner.getCustomBaseUrl(context)
             val customModel = GeminiVisionScanner.getCustomModel(context)
-            var notice: String? = null
 
             if (apiKey.isNotBlank() || customUrl.isNotBlank()) {
                 try {
@@ -211,8 +331,44 @@ object AiWritingEvaluator {
                 }
             }
 
-            evaluateOffline(text).copy(notice = notice)
+            evaluateOffline(text).copy(
+                notice = notice ?: if (apiKey.isBlank() && customUrl.isBlank())
+                    "Đang dùng kiểm tra offline. Đăng nhập tài khoản AWS (hoặc bấm AI Key) để bật AI cx/gpt-5.6-sol."
+                else null
+            )
         }
+
+    private suspend fun evaluateWithAwsLambda(
+        context: Context,
+        prompt: String,
+        text: String
+    ): WritingEvaluationResult? = suspendCancellableCoroutine { cont ->
+        SessionStore.withFreshToken(context) { idToken ->
+            if (idToken.isNullOrBlank()) {
+                if (cont.isActive) cont.resume(null)
+                return@withFreshToken
+            }
+            CloudApi().evaluateWriting(idToken, prompt, text, object : CloudApi.JsonCallback {
+                override fun onSuccess(body: JSONObject) {
+                    if (!cont.isActive) return
+                    val result = WritingEvaluationResult(
+                        score = body.optInt("score", 75).coerceIn(0, 100),
+                        originalText = text.trim(),
+                        correctedText = body.optString("correctedText", text.trim()),
+                        grammarDetails = parseDetails(body.optJSONArray("grammarDetails")),
+                        spellingDetails = parseDetails(body.optJSONArray("spellingDetails")),
+                        overallFeedbackVi = body.optString("overallFeedbackVi", ""),
+                        providerLabel = "AWS AI · 9router"
+                    )
+                    cont.resume(result)
+                }
+
+                override fun onError(code: Int, message: String) {
+                    if (cont.isActive) cont.resume(null)
+                }
+            })
+        }
+    }
 
     fun evaluateOffline(rawText: String): WritingEvaluationResult {
         val original = rawText.trim()
@@ -222,15 +378,18 @@ object AiWritingEvaluator {
 
         // 1. Check spelling mistakes
         for ((wrong, right, reason) in SPELLING_FIXES) {
-            val regex = Regex("\\b" + Regex.escape(wrong) + "\\b")
+            val regex = Regex("\\b" + Regex.escape(wrong) + "(s?)\\b")
             val match = regex.find(corrected)
             if (match != null) {
                 val found = match.value
-                val finalRight = if (wrong == "english") "English" else right
+                val finalRight = (if (wrong == "english") "English" else right) + match.groupValues[1]
                 spellingErrors.add(ErrorDetail(found, finalRight, reason))
-                corrected = corrected.replace(regex, finalRight)
+                corrected = regex.replace(corrected) { m -> right + m.groupValues[1] }
             }
         }
+
+        // 1b. Context-aware verb tense / agreement fixes
+        corrected = applyContextRules(corrected, grammarErrors)
 
         // 2. Check grammar patterns
         for (rule in GRAMMAR_RULES) {

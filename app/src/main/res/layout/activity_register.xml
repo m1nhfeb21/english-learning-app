@@ -28,7 +28,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="FLASHCARD VN"
+            android:text="EngBetter"
             android:textColor="@color/primary"
             android:textSize="22sp"
             android:textStyle="bold" />
@@ -213,7 +213,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Phiên bản 2.4.1 • © 2026 FLASHCARD VN"
+            android:text="Phiên bản 2.4.1 • © 2026 EngBetter"
             android:textColor="@color/text_muted"
             android:textSize="11sp" />
 

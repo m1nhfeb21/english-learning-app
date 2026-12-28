@@ -52,17 +52,21 @@ android {
         buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
         buildConfigField("String", "CUSTOM_AI_BASE_URL", "\"$customAiBaseUrl\"")
         buildConfigField("String", "CUSTOM_AI_MODEL", "\"$customAiModel\"")
+        buildConfigField("String", "API_BASE_URL", "\"https://vbmi1or2w9.execute-api.ap-southeast-2.amazonaws.com/\"")
+        buildConfigField("String", "COGNITO_REGION", "\"ap-southeast-2\"")
+        buildConfigField("String", "COGNITO_CLIENT_ID", "\"5m05c824e2phmrt0rp4aj7j5u0\"")
+        buildConfigField("String", "COGNITO_DOMAIN", "\"https://weblabhub-dev-5c559058.auth.ap-southeast-2.amazoncognito.com\"")
+        buildConfigField("String", "COGNITO_REDIRECT_URI", "\"englishlearning://auth/callback\"")
+        buildConfigField("String", "COGNITO_LOGOUT_URI", "\"englishlearning://auth/logout\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
         debug {
-            // Local emulator/laptop HTTP debugging is allowed only in debug builds.
-            manifestPlaceholders["allowCleartextTraffic"] = "true"
+            isMinifyEnabled = false
         }
         release {
-            manifestPlaceholders["allowCleartextTraffic"] = "false"
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),

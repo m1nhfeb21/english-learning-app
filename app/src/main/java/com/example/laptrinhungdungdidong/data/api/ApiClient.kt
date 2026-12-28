@@ -3,6 +3,7 @@ package com.example.laptrinhungdungdidong.data.api
 import android.os.Build
 import com.example.laptrinhungdungdidong.BuildConfig
 import com.example.laptrinhungdungdidong.FlashcardApp
+import com.example.laptrinhungdungdidong.data.aws.SessionStore
 import com.example.laptrinhungdungdidong.data.session.SessionManager
 import com.google.gson.GsonBuilder
 import okhttp3.OkHttpClient
@@ -58,9 +59,9 @@ object ApiClient {
     }
 
     val service: ApiService
-        get() = if (SessionManager(FlashcardApp.instance).isDemoMode()) {
-            DemoApiService
-        } else {
-            remoteService
+        get() = when {
+            SessionManager(FlashcardApp.instance).isDemoMode() -> DemoApiService
+            SessionStore.isSignedIn(FlashcardApp.instance) -> AwsBackedApiService
+            else -> remoteService
         }
 }

@@ -48,12 +48,21 @@ data class LearningSummary(
     val avgDecisionMs: Long
 )
 
+data class SavedVocabItem(
+    val term: String,
+    val definition: String,
+    val source: String = "Scanned",
+    val timestampMs: Long = System.currentTimeMillis()
+)
+
 object LearningStore {
     private const val PREFS_PREFIX = "learning_store_user_"
     private const val KEY_ATTEMPTS = "practice_attempts"
     private const val KEY_WRITING = "writing_reviews"
     private const val KEY_WORDS = "word_analytics"
+    private const val KEY_SCANNED = "scanned_vocab_items"
     private const val MAX_HISTORY = 30
+    private const val MAX_SCANNED = 60
 
     private val gson = Gson()
 
@@ -161,5 +170,27 @@ object LearningStore {
         val totalSessions = attempts.size + writings.size + (if (wordReviews > 0) 1 else 0)
 
         return LearningSummary(totalSessions, totalItems, accuracy, avgMs)
+    }
+
+    fun saveScannedWords(context: Context, items: List<SavedVocabItem>) {
+        if (items.isEmpty()) return
+        val existing = getScannedWords(context).toMutableList()
+        for (item in items) {
+            val cleanTerm = item.term.trim()
+            if (cleanTerm.isEmpty()) continue
+            existing.removeAll { it.term.equals(cleanTerm, ignoreCase = true) }
+            existing.add(0, item.copy(term = cleanTerm, definition = item.definition.trim()))
+        }
+        prefs(context).edit().putString(KEY_SCANNED, gson.toJson(existing.take(MAX_SCANNED))).apply()
+    }
+
+    fun getScannedWords(context: Context): List<SavedVocabItem> {
+        val json = prefs(context).getString(KEY_SCANNED, null) ?: return emptyList()
+        return try {
+            val type = object : TypeToken<List<SavedVocabItem>>() {}.type
+            gson.fromJson(json, type) ?: emptyList()
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 }

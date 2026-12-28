@@ -95,6 +95,9 @@ class HomeFragment : Fragment() {
         binding.btnOpenListening.setOnClickListener {
             startActivity(Intent(requireContext(), com.example.laptrinhungdungdidong.ui.practice.PracticeListeningActivity::class.java))
         }
+        binding.btnOpenExerciseGenerator.setOnClickListener {
+            startActivity(Intent(requireContext(), com.example.laptrinhungdungdidong.ui.practice.AiExerciseGeneratorActivity::class.java))
+        }
         binding.btnOpenAnalytics.setOnClickListener {
             startActivity(Intent(requireContext(), com.example.laptrinhungdungdidong.ui.practice.LearningAnalyticsActivity::class.java))
         }
@@ -144,15 +147,15 @@ class HomeFragment : Fragment() {
             if (streak > 0) {
                 binding.tvBannerStreakTitle.text = "Phong độ tuần này rất tốt!"
                 binding.tvBannerStreakSub.text = "Chuỗi học tập hiện tại: $streak ngày liên tiếp"
-                binding.tvStreakCardTitle.text = "Chuỗi $streak ngày liên tục! ✪"
+                binding.tvStreakCardTitle.text = "Chuỗi $streak ngày liên tục"
                 binding.tvStreakCardSub.text = "Duy trì ôn tập đều đặn mỗi ngày"
-                binding.tvHeatStreak.text = "$streak ngày liên tiếp 🔥"
+                binding.tvHeatStreak.text = "$streak ngày liên tiếp"
             } else {
-                binding.tvBannerStreakTitle.text = "Chào mừng bạn mới!"
+                binding.tvBannerStreakTitle.text = "Chào mừng bạn mới"
                 binding.tvBannerStreakSub.text = "Bắt đầu học thẻ từ vựng để kích hoạt chuỗi trí nhớ."
-                binding.tvStreakCardTitle.text = "Bắt đầu chuỗi học tập! ✪"
+                binding.tvStreakCardTitle.text = "Bắt đầu chuỗi học tập"
                 binding.tvStreakCardSub.text = "Học hôm nay để kích hoạt chuỗi đầu tiên"
-                binding.tvHeatStreak.text = "0 ngày liên tiếp 🔥"
+                binding.tvHeatStreak.text = "0 ngày liên tiếp"
             }
         }
     }

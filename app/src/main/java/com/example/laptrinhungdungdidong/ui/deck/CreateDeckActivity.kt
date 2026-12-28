@@ -372,6 +372,16 @@ class CreateDeckActivity : AppCompatActivity() {
                 synonyms = ""
             )
         }
+        com.example.laptrinhungdungdidong.data.learning.LearningStore.saveScannedWords(
+            this,
+            accepted.map {
+                com.example.laptrinhungdungdidong.data.learning.SavedVocabItem(
+                    term = it.term,
+                    definition = it.definition,
+                    source = "Scanned"
+                )
+            }
+        )
 
         val message = if (accepted.size < candidates.size) {
             "Đã thêm ${accepted.size}/${candidates.size} thẻ (giới hạn $maxCardsPerDeck thẻ/bộ)"

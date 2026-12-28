@@ -18,15 +18,23 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:usesCleartextTraffic="${allowCleartextTraffic}"
         android:theme="@style/Theme.Laptrinhungdungdidong">
 
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="englishlearning"
+                    android:host="auth" />
             </intent-filter>
         </activity>
 
@@ -77,6 +85,11 @@
         <activity
             android:name=".ui.practice.LearningAnalyticsActivity"
             android:exported="false" />
+
+        <activity
+            android:name=".ui.practice.AiExerciseGeneratorActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <receiver
             android:name=".utils.ReminderReceiver"
