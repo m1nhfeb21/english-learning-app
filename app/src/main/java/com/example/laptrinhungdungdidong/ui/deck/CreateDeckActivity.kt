@@ -128,6 +128,15 @@ class CreateDeckActivity : com.example.laptrinhungdungdidong.ui.common.BaseTheme
         binding.btnSubmitCreateDeck.setOnClickListener {
             submitDeck()
         }
+
+        if (savedInstanceState == null) {
+            when {
+                intent.getBooleanExtra(EXTRA_AUTO_LAUNCH_CAMERA, false) ->
+                    binding.root.post { checkPermissionAndLaunchCamera() }
+                intent.getBooleanExtra(EXTRA_AUTO_PICK_IMAGE, false) ->
+                    binding.root.post { pickImageLauncher.launch("image/*") }
+            }
+        }
     }
 
     private fun checkPermissionAndLaunchCamera() {
@@ -710,5 +719,10 @@ class CreateDeckActivity : com.example.laptrinhungdungdidong.ui.common.BaseTheme
     override fun onDestroy() {
         super.onDestroy()
         ttsHelper.shutdown()
+    }
+
+    companion object {
+        const val EXTRA_AUTO_LAUNCH_CAMERA = "extra_auto_launch_camera"
+        const val EXTRA_AUTO_PICK_IMAGE = "extra_auto_pick_image"
     }
 }

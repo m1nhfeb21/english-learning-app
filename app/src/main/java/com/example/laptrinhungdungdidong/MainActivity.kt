@@ -162,6 +162,7 @@ class MainActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActiv
 
         binding.bottomNavigation.isItemActiveIndicatorEnabled = false
         binding.bottomNavigation.setOnItemSelectedListener { item ->
+            if (item.itemId == R.id.nav_scan_placeholder) return@setOnItemSelectedListener false
             selectedTabId = item.itemId
             when (item.itemId) {
                 R.id.nav_home -> { loadFragment(HomeFragment()); true }
@@ -171,9 +172,44 @@ class MainActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActiv
                 else -> false
             }
         }
+        binding.btnCenterCameraScan.setOnClickListener {
+            showQuickCameraScanSheet()
+        }
         if (savedInstanceState != null && binding.bottomNavigation.selectedItemId != selectedTabId) {
             binding.bottomNavigation.selectedItemId = selectedTabId
         }
+    }
+
+    private fun showQuickCameraScanSheet() {
+        val dialog = com.google.android.material.bottomsheet.BottomSheetDialog(this)
+        val sheetView = layoutInflater.inflate(R.layout.dialog_quick_camera_scan, null)
+        dialog.setContentView(sheetView)
+
+        sheetView.findViewById<android.view.View>(R.id.btnQuickScanCamera).setOnClickListener {
+            dialog.dismiss()
+            startActivity(
+                Intent(this, com.example.laptrinhungdungdidong.ui.deck.CreateDeckActivity::class.java).apply {
+                    putExtra(com.example.laptrinhungdungdidong.ui.deck.CreateDeckActivity.EXTRA_AUTO_LAUNCH_CAMERA, true)
+                }
+            )
+        }
+        sheetView.findViewById<android.view.View>(R.id.btnQuickScanGallery).setOnClickListener {
+            dialog.dismiss()
+            startActivity(
+                Intent(this, com.example.laptrinhungdungdidong.ui.deck.CreateDeckActivity::class.java).apply {
+                    putExtra(com.example.laptrinhungdungdidong.ui.deck.CreateDeckActivity.EXTRA_AUTO_PICK_IMAGE, true)
+                }
+            )
+        }
+        sheetView.findViewById<android.view.View>(R.id.btnQuickScanExercise).setOnClickListener {
+            dialog.dismiss()
+            startActivity(
+                Intent(this, com.example.laptrinhungdungdidong.ui.practice.AiExerciseGeneratorActivity::class.java).apply {
+                    putExtra(com.example.laptrinhungdungdidong.ui.practice.AiExerciseGeneratorActivity.EXTRA_AUTO_LAUNCH_CAMERA, true)
+                }
+            )
+        }
+        dialog.show()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

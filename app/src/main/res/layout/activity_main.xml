@@ -4,7 +4,9 @@
     android:id="@+id/mainRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background">
+    android:background="@color/background"
+    android:clipChildren="false"
+    android:clipToPadding="false">
 
     <!-- Fragment Container with constraint above the bottom navigation -->
     <FrameLayout
@@ -26,7 +28,7 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent" />
 
-    <!-- Bottom Navigation Bar matching design specification with generous breathing room and clear spacing -->
+    <!-- Bottom Navigation Bar with symmetric spacing around center Camera scan button -->
     <com.google.android.material.bottomnavigation.BottomNavigationView
         android:id="@+id/bottom_navigation"
         android:layout_width="0dp"
@@ -48,5 +50,29 @@
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:menu="@menu/bottom_nav_menu" />
+
+    <!-- Minimalist Center Camera Scan Button -->
+    <FrameLayout
+        android:id="@+id/btnCenterCameraScan"
+        android:layout_width="54dp"
+        android:layout_height="54dp"
+        android:background="@drawable/bg_center_camera_button"
+        android:clickable="true"
+        android:contentDescription="Quét từ tiếng Anh bằng camera"
+        android:elevation="2dp"
+        android:focusable="true"
+        android:translationY="-8dp"
+        app:layout_constraintBottom_toBottomOf="@id/bottom_navigation"
+        app:layout_constraintEnd_toEndOf="@id/bottom_navigation"
+        app:layout_constraintStart_toStartOf="@id/bottom_navigation"
+        app:layout_constraintTop_toTopOf="@id/bottom_navigation">
+
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_camera_outline" />
+    </FrameLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

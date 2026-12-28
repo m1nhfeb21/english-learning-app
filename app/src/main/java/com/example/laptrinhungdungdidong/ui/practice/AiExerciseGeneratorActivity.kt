@@ -137,6 +137,10 @@ class AiExerciseGeneratorActivity : com.example.laptrinhungdungdidong.ui.common.
         binding.btnRunNext.setOnClickListener { nextRunQuestion() }
 
         loadInitialWords()
+
+        if (savedInstanceState == null && intent.getBooleanExtra(EXTRA_AUTO_LAUNCH_CAMERA, false)) {
+            binding.root.post { binding.btnScanCamera.performClick() }
+        }
     }
 
     private fun loadInitialWords() {
@@ -534,5 +538,9 @@ class AiExerciseGeneratorActivity : com.example.laptrinhungdungdidong.ui.common.
     override fun onDestroy() {
         ttsHelper.shutdown()
         super.onDestroy()
+    }
+
+    companion object {
+        const val EXTRA_AUTO_LAUNCH_CAMERA = "extra_auto_launch_camera"
     }
 }
