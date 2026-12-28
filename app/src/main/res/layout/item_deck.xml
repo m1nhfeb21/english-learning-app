@@ -42,7 +42,7 @@
                 android:background="@drawable/bg_pill_gray"
                 android:paddingHorizontal="8dp"
                 android:paddingVertical="3dp"
-                android:text="🌐 Công khai"
+                android:text="Công khai"
                 android:textColor="@color/text_secondary"
                 android:textSize="11sp" />
 
@@ -124,7 +124,7 @@
                 android:layout_weight="1"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:text="🕒 Lần học cuối: 2 ngày trước"
+                android:text="Lần học cuối: 2 ngày trước"
                 android:textColor="@color/text_muted"
                 android:textSize="11sp" />
 
@@ -132,7 +132,7 @@
                 android:id="@+id/tvCreator"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="👤 Hoàng Minh"
+                android:text="Hoàng Minh"
                 android:textColor="@color/text_muted"
                 android:textSize="11sp" />
 

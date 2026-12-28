@@ -82,6 +82,32 @@ class LearningAnalyticsActivity : AppCompatActivity() {
         binding.tvSummaryStatus.text =
             "Tổng hợp từ ${summary.totalSessions} phiên học (${summary.totalReviews} lượt ôn tập & bài luyện)."
 
+        val vocabPct = summary.overallAccuracy.toInt().coerceIn(0, 100)
+        val writings = LearningStore.getWritingReviews(this)
+        val writingPct = if (writings.isNotEmpty()) writings.map { it.score }.average().toInt().coerceIn(0, 100) else 0
+        val attempts = LearningStore.getPracticeAttempts(this)
+        val speakAttempts = attempts.filter { it.type.contains("nói", ignoreCase = true) }
+        val speakPct = if (speakAttempts.isNotEmpty()) {
+            val s = speakAttempts.sumOf { it.score }
+            val t = speakAttempts.sumOf { it.total }.coerceAtLeast(1)
+            (s * 100 / t).coerceIn(0, 100)
+        } else 0
+        val listenAttempts = attempts.filterNot { it.type.contains("nói", ignoreCase = true) }
+        val listenPct = if (listenAttempts.isNotEmpty()) {
+            val s = listenAttempts.sumOf { it.score }
+            val t = listenAttempts.sumOf { it.total }.coerceAtLeast(1)
+            (s * 100 / t).coerceIn(0, 100)
+        } else 0
+
+        binding.pbSkillVocab.progress = vocabPct
+        binding.tvSkillVocabPct.text = "$vocabPct%"
+        binding.pbSkillWriting.progress = writingPct
+        binding.tvSkillWritingPct.text = "$writingPct%"
+        binding.pbSkillSpeaking.progress = speakPct
+        binding.tvSkillSpeakingPct.text = "$speakPct%"
+        binding.pbSkillListening.progress = listenPct
+        binding.tvSkillListeningPct.text = "$listenPct%"
+
         val missed = LearningStore.getMostMissedWords(this)
         binding.layoutMostMissed.removeAllViews()
         if (missed.isEmpty()) {

@@ -54,7 +54,7 @@ object DailyReminderScheduler {
     fun sendTestReminder(context: Context) {
         ReminderReceiver.showNotification(
             context.applicationContext,
-            "Nhắc học thử — FLASHCARD VN",
+            "Nhắc học thử — EngBetter",
             "Đến giờ ôn flashcard & luyện viết câu AI hôm nay rồi! Giữ vững chuỗi học tập nhé."
         )
     }

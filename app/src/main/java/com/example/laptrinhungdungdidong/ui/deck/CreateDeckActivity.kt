@@ -247,7 +247,7 @@ class CreateDeckActivity : AppCompatActivity() {
         }
         Toast.makeText(this, statusMsg, Toast.LENGTH_SHORT).show()
         binding.btnOpenCamera.isEnabled = false
-        binding.btnOpenCamera.text = "⏳ Đang quét AI..."
+        binding.btnOpenCamera.text = "Đang quét AI..."
         binding.btnSelectPhoto.isEnabled = false
 
         lifecycleScope.launch {
@@ -271,7 +271,7 @@ class CreateDeckActivity : AppCompatActivity() {
             } finally {
                 if (!isFinishing && !isDestroyed) {
                     binding.btnOpenCamera.isEnabled = true
-                    binding.btnOpenCamera.text = "📷 Mở Camera ngay"
+                    binding.btnOpenCamera.text = "Mở Camera ngay"
                     binding.btnSelectPhoto.isEnabled = true
                 }
             }
@@ -518,7 +518,7 @@ class CreateDeckActivity : AppCompatActivity() {
                                 text = def
                                 textSize = 12f
                                 chipBackgroundColor = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#EEF2FF"))
-                                setTextColor(android.graphics.Color.parseColor("#9C1C40"))
+                                setTextColor(android.graphics.Color.parseColor("#167956"))
                                 chipStrokeColor = android.content.res.ColorStateList.valueOf(android.graphics.Color.parseColor("#E0E7FF"))
                                 chipStrokeWidth = 2f
                                 isClickable = true

@@ -94,7 +94,7 @@
                 android:layout_height="52dp"
                 android:background="@drawable/bg_burgundy_button"
                 android:paddingHorizontal="28dp"
-                android:text="🔊 Nghe từ vựng"
+                android:text="Nghe từ vựng"
                 android:textAllCaps="false"
                 android:textColor="@color/white"
                 android:textSize="15sp"

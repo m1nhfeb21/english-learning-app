@@ -15,7 +15,7 @@ class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         showNotification(
             context,
-            "Đến giờ học tiếng Anh rồi! 🔥",
+            "Đến giờ học tiếng Anh rồi",
             "Dành 10 phút ôn Flashcard & luyện viết câu AI để giữ chuỗi streak nhé."
         )
     }

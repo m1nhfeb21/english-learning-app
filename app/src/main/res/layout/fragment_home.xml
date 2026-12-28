@@ -542,7 +542,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="✦ TRÍ NHỚ SIÊU TỐC"
+                        android:text="TRÍ NHỚ SIÊU TỐC"
                         android:textColor="#FEE2E2"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -655,7 +655,7 @@
                         android:id="@+id/tvStreakCardTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Bắt đầu chuỗi học tập! ✪"
+                        android:text="Bắt đầu chuỗi học tập!"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -900,7 +900,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="📅 Chuỗi nhiệt ôn tập"
+                        android:text="Chuỗi nhiệt ôn tập"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -912,7 +912,7 @@
                         android:background="@drawable/bg_streak_pill"
                         android:paddingHorizontal="8dp"
                         android:paddingVertical="2dp"
-                        android:text="0 ngày liên tiếp 🔥"
+                        android:text="0 ngày liên tiếp"
                         android:textColor="@color/accent_red"
                         android:textSize="11sp"
                         android:textStyle="bold" />
@@ -1143,7 +1143,7 @@
                             android:background="@drawable/bg_pill_gray"
                             android:gravity="center"
                             android:paddingVertical="8dp"
-                            android:text="👁 Anh → nhớ Việt"
+                            android:text="Anh → nhớ Việt"
                             android:textColor="@color/text_secondary"
                             android:textSize="12sp" />
                     </LinearLayout>

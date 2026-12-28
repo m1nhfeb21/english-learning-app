@@ -98,7 +98,7 @@
                 android:layout_height="40dp"
                 android:layout_gravity="center_horizontal"
                 android:layout_marginTop="14dp"
-                android:text="🔊 Nghe mẫu"
+                android:text="Nghe mẫu"
                 android:textAllCaps="false"
                 android:textColor="@color/primary" />
         </LinearLayout>
@@ -119,7 +119,7 @@
             android:layout_height="52dp"
             android:layout_marginTop="12dp"
             android:background="@drawable/bg_burgundy_button"
-            android:text="🎙 Bắt đầu nói"
+            android:text="Bắt đầu nói"
             android:textAllCaps="false"
             android:textColor="@color/white"
             android:textSize="15sp"
