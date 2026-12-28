@@ -107,7 +107,7 @@ class RegisterActivity : AppCompatActivity() {
         }
         AlertDialog.Builder(this)
             .setTitle("Xác thực email")
-            .setMessage("AWS Cognito đã gửi mã xác nhận tới $email. Nhập mã bên dưới để kích hoạt tài khoản:")
+            .setMessage("Chúng tôi đã gửi mã xác thực 6 số tới $email. Vui lòng nhập mã bên dưới để kích hoạt tài khoản:")
             .setCancelable(false)
             .setView(etCode)
             .setPositiveButton("Xác nhận") { _, _ ->

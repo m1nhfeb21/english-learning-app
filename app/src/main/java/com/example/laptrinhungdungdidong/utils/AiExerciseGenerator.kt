@@ -21,7 +21,8 @@ enum class ExerciseDifficulty(val labelVi: String, val cefr: String) {
 enum class ExerciseFormat(val labelVi: String) {
     MIXED("Hỗn hợp"),
     QUIZ("Trắc nghiệm"),
-    FILL_BLANK("Điền từ")
+    FILL_BLANK("Điền từ"),
+    DICTATION("Nghe chép")
 }
 
 data class GeneratedQuestion(
@@ -70,8 +71,24 @@ object AiExerciseGenerator {
         val targetCount = count.coerceIn(3, 12)
         if (cleanWords.isEmpty()) {
             return@withContext GeneratedExerciseSet(
-                difficulty, emptyList(), "AI Offline", "Vui lòng chọn hoặc thêm ít nhất 1 từ vựng."
+                difficulty, emptyList(), "EngBetter", "Vui lòng chọn hoặc thêm ít nhất 1 từ vựng."
             )
+        }
+
+        // Priority 1: Use live 9router via AWS Lambda (`POST /flashcards/enrich`) for authentic contextual sentences.
+        val canUseAws = !com.example.laptrinhungdungdidong.data.session.SessionManager(context).isDemoMode() &&
+            com.example.laptrinhungdungdidong.data.aws.SessionStore.isSignedIn(context)
+        if (canUseAws) {
+            try {
+                val enriched = CloudExerciseEnricher.enrichWordsVia9Router(context, cleanWords, targetCount)
+                if (enriched.any { it.fromCloud }) {
+                    val cloudQuestions = buildQuestionsFromEnriched(enriched, difficulty, format, targetCount)
+                    if (cloudQuestions.isNotEmpty()) {
+                        return@withContext GeneratedExerciseSet(difficulty, cloudQuestions, "EngBetter")
+                    }
+                }
+            } catch (_: Exception) {
+            }
         }
 
         val apiKey = GeminiVisionScanner.getApiKey(context)
@@ -117,11 +134,28 @@ object AiExerciseGenerator {
             val meaning = item.definition.ifBlank { "từ vựng mục tiêu (${item.term})" }
             val useFillBlank = when (format) {
                 ExerciseFormat.FILL_BLANK -> true
-                ExerciseFormat.QUIZ -> false
-                ExerciseFormat.MIXED -> i % 2 == 1
+                ExerciseFormat.QUIZ, ExerciseFormat.DICTATION -> false
+                ExerciseFormat.MIXED -> i % 3 == 1
+            }
+            val useDictation = when (format) {
+                ExerciseFormat.DICTATION -> true
+                ExerciseFormat.MIXED -> i % 3 == 2
+                else -> false
             }
 
-            if (useFillBlank) {
+            if (useDictation) {
+                val sentence = buildDictationSentence(item.term, difficulty)
+                generated.add(
+                    GeneratedQuestion(
+                        format = "DICTATION",
+                        prompt = sentence,
+                        options = emptyList(),
+                        correctAnswer = sentence,
+                        targetWord = item.term,
+                        explanationVi = "\"${item.term}\" có nghĩa là: $meaning."
+                    )
+                )
+            } else if (useFillBlank) {
                 val prompt = buildContextSentence(item.term, meaning, difficulty)
                 val distractors = (allTerms.filterNot { it.equals(item.term, ignoreCase = true) } + levelWords)
                     .filterNot { it.equals(item.term, ignoreCase = true) }
@@ -162,6 +196,78 @@ object AiExerciseGenerator {
             }
         }
         return GeneratedExerciseSet(difficulty, generated, "AI Offline")
+    }
+
+    private fun buildDictationSentence(term: String, difficulty: ExerciseDifficulty): String =
+        when (difficulty) {
+            ExerciseDifficulty.EASY -> term
+            ExerciseDifficulty.MEDIUM -> "We often practice $term in class every day."
+            ExerciseDifficulty.HARD -> "Applying $term effectively improves academic communication."
+        }
+
+    private fun buildQuestionsFromEnriched(
+        enriched: List<EnrichedVocab>,
+        difficulty: ExerciseDifficulty,
+        format: ExerciseFormat,
+        count: Int
+    ): List<GeneratedQuestion> {
+        val allDefs = (enriched.map { it.meaning } + DISTRACTOR_MEANINGS).distinct()
+        val allWords = (enriched.map { it.word } + DISTRACTOR_WORDS_MEDIUM).distinct()
+        val out = mutableListOf<GeneratedQuestion>()
+        for (i in 0 until count) {
+            val item = enriched[i % enriched.size]
+            val qFmt = when (format) {
+                ExerciseFormat.QUIZ -> "QUIZ"
+                ExerciseFormat.FILL_BLANK -> "FILL_BLANK"
+                ExerciseFormat.DICTATION -> "DICTATION"
+                ExerciseFormat.MIXED -> listOf("QUIZ", "FILL_BLANK", "DICTATION")[i % 3]
+            }
+            when (qFmt) {
+                "DICTATION" -> {
+                    val sentence = if (difficulty == ExerciseDifficulty.EASY) item.word else item.example
+                    out.add(
+                        GeneratedQuestion(
+                            format = "DICTATION",
+                            prompt = sentence,
+                            options = emptyList(),
+                            correctAnswer = sentence,
+                            targetWord = item.word,
+                            explanationVi = "${item.word} (${item.wordType}): ${item.meaning}"
+                        )
+                    )
+                }
+                "FILL_BLANK" -> {
+                    val re = Regex("\\b" + Regex.escape(item.word) + "\\b", RegexOption.IGNORE_CASE)
+                    val blanked = if (re.containsMatchIn(item.example)) re.replace(item.example, "_____")
+                    else buildContextSentence(item.word, item.meaning, difficulty)
+                    val distractors = allWords.filterNot { it.equals(item.word, ignoreCase = true) }.shuffled().take(3)
+                    out.add(
+                        GeneratedQuestion(
+                            format = "FILL_BLANK",
+                            prompt = blanked,
+                            options = (distractors + item.word).shuffled(),
+                            correctAnswer = item.word,
+                            targetWord = item.word,
+                            explanationVi = "Đáp án đúng: \"${item.word}\" — ${item.meaning}."
+                        )
+                    )
+                }
+                else -> {
+                    val distractors = allDefs.filterNot { it.equals(item.meaning, ignoreCase = true) }.shuffled().take(3)
+                    out.add(
+                        GeneratedQuestion(
+                            format = "QUIZ",
+                            prompt = "Trong câu \"${item.example}\", từ \"${item.word}\" có nghĩa là gì?",
+                            options = (distractors + item.meaning).shuffled(),
+                            correctAnswer = item.meaning,
+                            targetWord = item.word,
+                            explanationVi = "${item.word} (${item.wordType}): ${item.meaning}."
+                        )
+                    )
+                }
+            }
+        }
+        return out
     }
 
     private fun buildContextSentence(term: String, meaning: String, difficulty: ExerciseDifficulty): String =

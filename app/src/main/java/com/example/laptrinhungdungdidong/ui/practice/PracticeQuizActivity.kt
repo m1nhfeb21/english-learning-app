@@ -37,7 +37,7 @@ class PracticeQuizActivity : AppCompatActivity() {
     private var score = 0
     private var timer: CountDownTimer? = null
     private var shownAtMs = 0L
-    private lateinit var userAnswers: Array<String>
+    private val userAnswers = mutableListOf<String>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -56,6 +56,7 @@ class PracticeQuizActivity : AppCompatActivity() {
             btn.setOnClickListener { selectOption(idx) }
         }
         binding.btnCheck.setOnClickListener { checkAnswer() }
+        binding.btnGenerateMore.setOnClickListener { generateMoreQuestions() }
         binding.btnNext.setOnClickListener { nextQuestion() }
 
         loadQuestions()
@@ -101,8 +102,43 @@ class PracticeQuizActivity : AppCompatActivity() {
             }
 
             if (items.isEmpty()) items.addAll(defaultItems)
-            userAnswers = Array(items.size) { "" }
+            userAnswers.clear()
+            repeat(items.size) { userAnswers.add("") }
             showQuestion()
+        }
+    }
+
+    private fun generateMoreQuestions() {
+        binding.btnGenerateMore.isEnabled = false
+        binding.btnCheck.isEnabled = false
+        binding.btnNext.isEnabled = false
+        binding.layoutGeneratingMore.visibility = View.VISIBLE
+
+        lifecycleScope.launch {
+            val pool = com.example.laptrinhungdungdidong.utils.CloudExerciseEnricher.collectUserWords(this@PracticeQuizActivity)
+            val existing = items.map { it.word.lowercase() }.toSet()
+            val pick = pool.filter { it.term.lowercase() !in existing }.ifEmpty { pool.shuffled() }.take(5)
+            val enriched = com.example.laptrinhungdungdidong.utils.CloudExerciseEnricher.enrichWordsVia9Router(this@PracticeQuizActivity, pick, 5)
+            if (isDestroyed || isFinishing) return@launch
+
+            val allDefs = (items.map { it.options[it.correctIndex] } + enriched.map { it.meaning } +
+                listOf("sự kiên nhẫn", "lịch trình", "chiến lược", "chất lượng", "mục tiêu")).distinct()
+            val firstNewIdx = items.size
+            enriched.forEach { item ->
+                val distractors = allDefs.filterNot { it.equals(item.meaning, ignoreCase = true) }.shuffled().take(3)
+                val opts = (distractors + item.meaning).shuffled()
+                items.add(QuizItem("Nghĩa của từ \"${item.word}\" là gì?", item.word, opts, opts.indexOf(item.meaning)))
+                userAnswers.add("")
+            }
+            binding.layoutGeneratingMore.visibility = View.GONE
+            binding.btnGenerateMore.isEnabled = true
+            binding.btnCheck.isEnabled = true
+            binding.btnNext.isEnabled = true
+            if (enriched.isNotEmpty()) {
+                Toast.makeText(this@PracticeQuizActivity, "Đã tạo thêm ${enriched.size} câu trắc nghiệm mới!", Toast.LENGTH_SHORT).show()
+                currentIndex = firstNewIdx
+                showQuestion()
+            }
         }
     }
 
@@ -208,7 +244,7 @@ class PracticeQuizActivity : AppCompatActivity() {
                 putExtra(PracticeResultActivity.EXTRA_SCORE, score)
                 putExtra(PracticeResultActivity.EXTRA_TOTAL, items.size)
                 putExtra(PracticeResultActivity.EXTRA_QUESTIONS, items.map { it.question }.toTypedArray())
-                putExtra(PracticeResultActivity.EXTRA_USER_ANS, userAnswers)
+                putExtra(PracticeResultActivity.EXTRA_USER_ANS, userAnswers.toTypedArray())
                 putExtra(PracticeResultActivity.EXTRA_CORRECT, items.map { it.options[it.correctIndex] }.toTypedArray())
             })
             finish()

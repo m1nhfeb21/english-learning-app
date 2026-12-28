@@ -35,7 +35,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="ENGBETTER STUDIO"
+                android:text="ENGBETTER"
                 android:textColor="@color/primary"
                 android:textSize="10sp"
                 android:textStyle="bold" />
@@ -60,6 +60,7 @@
             android:textAllCaps="false"
             android:textColor="@color/primary"
             android:textSize="12sp"
+            android:visibility="gone"
             app:strokeColor="@color/surface_stroke" />
     </LinearLayout>
 
@@ -306,13 +307,14 @@
                         android:id="@+id/btnFmtMixed"
                         android:layout_width="0dp"
                         android:layout_height="40dp"
-                        android:layout_marginEnd="4dp"
+                        android:layout_marginEnd="3dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_burgundy_button"
+                        android:minWidth="0dp"
                         android:text="Hỗn hợp"
                         android:textAllCaps="false"
                         android:textColor="@color/white"
-                        android:textSize="12sp"
+                        android:textSize="11sp"
                         android:textStyle="bold"
                         app:backgroundTint="@null" />
 
@@ -320,26 +322,42 @@
                         android:id="@+id/btnFmtQuiz"
                         android:layout_width="0dp"
                         android:layout_height="40dp"
-                        android:layout_marginHorizontal="4dp"
+                        android:layout_marginHorizontal="3dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_outline_button"
+                        android:minWidth="0dp"
                         android:text="Trắc nghiệm"
                         android:textAllCaps="false"
                         android:textColor="@color/text_primary"
-                        android:textSize="12sp"
+                        android:textSize="11sp"
                         app:backgroundTint="@null" />
 
                     <Button
                         android:id="@+id/btnFmtFill"
                         android:layout_width="0dp"
                         android:layout_height="40dp"
-                        android:layout_marginStart="4dp"
+                        android:layout_marginHorizontal="3dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_outline_button"
+                        android:minWidth="0dp"
                         android:text="Điền từ"
                         android:textAllCaps="false"
                         android:textColor="@color/text_primary"
-                        android:textSize="12sp"
+                        android:textSize="11sp"
+                        app:backgroundTint="@null" />
+
+                    <Button
+                        android:id="@+id/btnFmtDictation"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="3dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_outline_button"
+                        android:minWidth="0dp"
+                        android:text="Nghe chép"
+                        android:textAllCaps="false"
+                        android:textColor="@color/text_primary"
+                        android:textSize="11sp"
                         app:backgroundTint="@null" />
                 </LinearLayout>
 
@@ -406,7 +424,7 @@
                 android:layout_height="50dp"
                 android:layout_marginTop="16dp"
                 android:background="@drawable/bg_burgundy_button"
-                android:text="Tạo bài tập bằng AI"
+                android:text="Tạo bài tập"
                 android:textAllCaps="false"
                 android:textColor="@color/white"
                 android:textSize="14.5sp"
@@ -479,10 +497,11 @@
                 android:background="@drawable/bg_streak_pill"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="3dp"
-                android:text="AI Offline"
+                android:text="EngBetter"
                 android:textColor="@color/primary"
                 android:textSize="11sp"
-                android:textStyle="bold" />
+                android:textStyle="bold"
+                android:visibility="gone" />
         </LinearLayout>
 
         <ProgressBar
@@ -598,6 +617,63 @@
                 android:textColor="@color/text_primary"
                 android:textSize="14sp"
                 app:backgroundTint="@null" />
+        </LinearLayout>
+
+        <!-- Dictation Input (shown when question format is DICTATION) -->
+        <LinearLayout
+            android:id="@+id/layoutRunDictation"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:orientation="horizontal">
+
+                <Button
+                    android:id="@+id/btnRunPlayDict"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:background="@drawable/bg_burgundy_button"
+                    android:paddingHorizontal="20dp"
+                    android:text="Nghe câu / từ"
+                    android:textAllCaps="false"
+                    android:textColor="@color/white"
+                    android:textSize="13.5sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="@null" />
+
+                <Button
+                    android:id="@+id/btnRunPlaySlowDict"
+                    android:layout_width="wrap_content"
+                    android:layout_height="44dp"
+                    android:layout_marginStart="8dp"
+                    android:background="@drawable/bg_outline_button"
+                    android:paddingHorizontal="16dp"
+                    android:text="Nghe chậm"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_primary"
+                    android:textSize="13sp"
+                    app:backgroundTint="@null" />
+            </LinearLayout>
+
+            <EditText
+                android:id="@+id/etRunDictation"
+                android:layout_width="match_parent"
+                android:layout_height="96dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_rounded_card"
+                android:gravity="top|start"
+                android:hint="Nhập lại nội dung bạn vừa nghe..."
+                android:inputType="textMultiLine|textNoSuggestions"
+                android:padding="14dp"
+                android:textColor="@color/text_primary"
+                android:textColorHint="@color/text_muted"
+                android:textSize="14.5sp" />
         </LinearLayout>
 
         <TextView

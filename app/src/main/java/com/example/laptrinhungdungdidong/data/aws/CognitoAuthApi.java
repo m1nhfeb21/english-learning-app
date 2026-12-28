@@ -385,7 +385,7 @@ public class CognitoAuthApi {
             @Override
             public void onFailure(Call call, IOException e) {
                 if (!call.isCanceled()) {
-                    callback.onError("NetworkError", "Không thể kết nối máy chủ AWS Cognito.");
+                    callback.onError("NetworkError", "Không thể kết nối máy chủ xác thực.");
                 }
             }
 
@@ -432,7 +432,7 @@ public class CognitoAuthApi {
             @Override
             public void onFailure(Call call, IOException e) {
                 if (!call.isCanceled()) {
-                    callback.onError("NetworkError", "Không thể kết nối máy chủ AWS Cognito.");
+                    callback.onError("NetworkError", "Không thể kết nối máy chủ xác thực.");
                 }
             }
 
@@ -450,7 +450,7 @@ public class CognitoAuthApi {
                     callback.onSuccess();
                 } catch (IOException e) {
                     if (!call.isCanceled()) {
-                        callback.onError("NetworkError", "Lỗi đọc phản hồi từ AWS Cognito.");
+                        callback.onError("NetworkError", "Lỗi đọc phản hồi từ máy chủ xác thực.");
                     }
                 }
             }

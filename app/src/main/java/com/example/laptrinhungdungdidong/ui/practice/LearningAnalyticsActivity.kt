@@ -64,7 +64,7 @@ class LearningAnalyticsActivity : AppCompatActivity() {
                                 binding.tvTotalSessions.text = sessions.toString()
                                 binding.tvAccuracy.text = String.format(Locale.US, "%.0f%%", acc)
                                 binding.tvAvgTime.text = String.format(Locale.US, "%.1fs", avgMs / 1000.0)
-                                binding.tvSummaryStatus.text = "Đồng bộ AWS · $sessions phiên học ($reviews lượt ôn thẻ)."
+                                binding.tvSummaryStatus.text = "Tổng hợp từ $sessions phiên học ($reviews lượt ôn thẻ)."
                             }
                         }
                     }

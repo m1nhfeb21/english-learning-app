@@ -115,6 +115,13 @@ class AiExerciseGeneratorActivity : AppCompatActivity() {
         binding.btnFmtMixed.setOnClickListener { setFormat(ExerciseFormat.MIXED) }
         binding.btnFmtQuiz.setOnClickListener { setFormat(ExerciseFormat.QUIZ) }
         binding.btnFmtFill.setOnClickListener { setFormat(ExerciseFormat.FILL_BLANK) }
+        binding.btnFmtDictation.setOnClickListener { setFormat(ExerciseFormat.DICTATION) }
+        binding.btnRunPlayDict.setOnClickListener {
+            generatedQuestions.getOrNull(runIndex)?.let { ttsHelper.speak(it.correctAnswer) }
+        }
+        binding.btnRunPlaySlowDict.setOnClickListener {
+            generatedQuestions.getOrNull(runIndex)?.let { ttsHelper.speak(it.correctAnswer, slow = true) }
+        }
 
         binding.btnCount5.setOnClickListener { setCount(5) }
         binding.btnCount8.setOnClickListener { setCount(8) }
@@ -285,6 +292,7 @@ class AiExerciseGeneratorActivity : AppCompatActivity() {
         styleSegment(binding.btnFmtMixed, fmt == ExerciseFormat.MIXED)
         styleSegment(binding.btnFmtQuiz, fmt == ExerciseFormat.QUIZ)
         styleSegment(binding.btnFmtFill, fmt == ExerciseFormat.FILL_BLANK)
+        styleSegment(binding.btnFmtDictation, fmt == ExerciseFormat.DICTATION)
     }
 
     private fun setCount(count: Int) {
@@ -354,24 +362,40 @@ class AiExerciseGeneratorActivity : AppCompatActivity() {
 
         binding.tvRunCounter.text = "Câu ${runIndex + 1} / ${generatedQuestions.size}"
         binding.pbRunProgress.progress = ((runIndex + 1) * 100) / generatedQuestions.size
-        binding.tvRunFormat.text = if (q.format == "FILL_BLANK") "ĐIỀN TỪ VÀO NGỮ CẢNH" else "TRẮC NGHIỆM"
-        binding.tvRunQuestion.text = q.prompt
+        binding.tvRunFormat.text = when (q.format) {
+            "FILL_BLANK" -> "ĐIỀN TỪ VÀO NGỮ CẢNH"
+            "DICTATION" -> "NGHE CHÉP CHÍNH TẢ"
+            else -> "TRẮC NGHIỆM"
+        }
         binding.tvRunFeedback.visibility = View.GONE
         binding.btnRunCheck.visibility = View.VISIBLE
         binding.btnRunNext.visibility = View.GONE
         binding.btnRunNext.text = if (runIndex >= generatedQuestions.lastIndex) "Xem kết quả" else "Câu tiếp theo"
 
-        val letters = listOf("A", "B", "C", "D")
-        runOptionButtons.forEachIndexed { idx, btn ->
-            val opt = q.options.getOrNull(idx)
-            if (opt == null) {
-                btn.visibility = View.GONE
-            } else {
-                btn.visibility = View.VISIBLE
-                btn.text = "${letters[idx]}. $opt"
-                btn.setBackgroundResource(R.drawable.bg_outline_button)
-                btn.setTextColor(getColor(R.color.text_primary))
-                btn.isEnabled = true
+        if (q.format == "DICTATION") {
+            binding.tvRunQuestion.text = "Nhấn Nghe và chép lại chính xác nội dung tiếng Anh."
+            binding.btnRunSpeak.visibility = View.GONE
+            runOptionButtons.forEach { it.visibility = View.GONE }
+            binding.layoutRunDictation.visibility = View.VISIBLE
+            binding.etRunDictation.setText("")
+            binding.etRunDictation.isEnabled = true
+            ttsHelper.speak(q.correctAnswer)
+        } else {
+            binding.tvRunQuestion.text = q.prompt
+            binding.btnRunSpeak.visibility = View.VISIBLE
+            binding.layoutRunDictation.visibility = View.GONE
+            val letters = listOf("A", "B", "C", "D")
+            runOptionButtons.forEachIndexed { idx, btn ->
+                val opt = q.options.getOrNull(idx)
+                if (opt == null) {
+                    btn.visibility = View.GONE
+                } else {
+                    btn.visibility = View.VISIBLE
+                    btn.text = "${letters[idx]}. $opt"
+                    btn.setBackgroundResource(R.drawable.bg_outline_button)
+                    btn.setTextColor(getColor(R.color.text_primary))
+                    btn.isEnabled = true
+                }
             }
         }
     }
@@ -392,16 +416,41 @@ class AiExerciseGeneratorActivity : AppCompatActivity() {
 
     private fun checkRunAnswer() {
         if (runAnswered) return
+        val q = generatedQuestions[runIndex]
+        val elapsed = (System.currentTimeMillis() - runShownAtMs).coerceAtLeast(300L)
+
+        if (q.format == "DICTATION") {
+            val typed = binding.etRunDictation.text.toString().trim()
+            if (typed.isEmpty()) {
+                Toast.makeText(this, "Hãy nhập nội dung bạn nghe được.", Toast.LENGTH_SHORT).show()
+                return
+            }
+            val res = com.example.laptrinhungdungdidong.utils.SpeakingScorer.score(q.correctAnswer, typed)
+            runAnswered = true
+            runUserAnswers[runIndex] = typed
+            binding.etRunDictation.isEnabled = false
+            if (res.passed) runScore++
+            LearningStore.recordWordReview(this, q.targetWord, q.explanationVi, res.passed, elapsed)
+            binding.tvRunFeedback.text = if (res.passed) {
+                "Chính xác (${res.scorePercent}%).\nĐáp án: ${q.correctAnswer}\n${q.explanationVi}"
+            } else {
+                "Khớp ${res.scorePercent}%.\nĐáp án: ${q.correctAnswer}\n${q.explanationVi}"
+            }
+            binding.tvRunFeedback.setTextColor(Color.parseColor(if (res.passed) "#167956" else "#B91C1C"))
+            binding.tvRunFeedback.visibility = View.VISIBLE
+            binding.btnRunCheck.visibility = View.GONE
+            binding.btnRunNext.visibility = View.VISIBLE
+            return
+        }
+
         if (runSelectedOpt < 0) {
             Toast.makeText(this, "Hãy chọn một đáp án.", Toast.LENGTH_SHORT).show()
             return
         }
-        val q = generatedQuestions[runIndex]
         val chosen = q.options.getOrNull(runSelectedOpt).orEmpty()
         val ok = chosen.equals(q.correctAnswer, ignoreCase = true)
         runAnswered = true
         runUserAnswers[runIndex] = chosen
-        val elapsed = (System.currentTimeMillis() - runShownAtMs).coerceAtLeast(300L)
         if (ok) runScore++
 
         LearningStore.recordWordReview(this, q.targetWord, q.explanationVi, ok, elapsed)

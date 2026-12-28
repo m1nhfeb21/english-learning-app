@@ -357,7 +357,7 @@ class AiWritingActivity : AppCompatActivity() {
                                     grammarDetails = emptyList(),
                                     spellingDetails = emptyList(),
                                     overallFeedbackVi = first.optString("overallFeedbackVi", ""),
-                                    providerLabel = "AWS AI · 9router"
+                                    providerLabel = "Trợ lý ngữ pháp"
                                 )
                                 LearningStore.saveWritingReview(this@AiWritingActivity, rec)
                             }

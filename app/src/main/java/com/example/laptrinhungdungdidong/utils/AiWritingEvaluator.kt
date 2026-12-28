@@ -313,7 +313,7 @@ object AiWritingEvaluator {
                     val awsResult = evaluateWithAwsLambda(context, prompt, text)
                     if (awsResult != null) return@withContext awsResult
                 } catch (e: Exception) {
-                    notice = "AWS AI tạm thời chưa phản hồi (${e.message}), đang thử nguồn dự phòng."
+                    notice = "Đang tạm chuyển sang chế độ kiểm tra tiêu chuẩn."
                 }
             }
 
@@ -327,15 +327,11 @@ object AiWritingEvaluator {
                     val cloudResult = evaluateWithCloudAi(prompt, text, apiKey, customUrl, customModel)
                     if (cloudResult != null) return@withContext cloudResult
                 } catch (e: Exception) {
-                    notice = "AI Cloud không phản hồi (${e.message}), đang dùng kiểm tra ngữ pháp offline."
+                    notice = "Đang tạm chuyển sang chế độ kiểm tra tiêu chuẩn."
                 }
             }
 
-            evaluateOffline(text).copy(
-                notice = notice ?: if (apiKey.isBlank() && customUrl.isBlank())
-                    "Đang dùng kiểm tra offline. Đăng nhập tài khoản AWS (hoặc bấm AI Key) để bật AI cx/gpt-5.6-sol."
-                else null
-            )
+            evaluateOffline(text).copy(notice = notice)
         }
 
     private suspend fun evaluateWithAwsLambda(
@@ -358,7 +354,7 @@ object AiWritingEvaluator {
                         grammarDetails = parseDetails(body.optJSONArray("grammarDetails")),
                         spellingDetails = parseDetails(body.optJSONArray("spellingDetails")),
                         overallFeedbackVi = body.optString("overallFeedbackVi", ""),
-                        providerLabel = "AWS AI · 9router"
+                        providerLabel = "Trợ lý ngữ pháp"
                     )
                     cont.resume(result)
                 }
@@ -441,7 +437,7 @@ object AiWritingEvaluator {
             grammarDetails = grammarErrors,
             spellingDetails = spellingErrors,
             overallFeedbackVi = feedback,
-            providerLabel = "AI Offline"
+            providerLabel = "Kiểm tra tiêu chuẩn"
         )
     }
 
@@ -492,7 +488,7 @@ object AiWritingEvaluator {
             grammarDetails = parseDetails(obj.optJSONArray("grammarDetails")),
             spellingDetails = parseDetails(obj.optJSONArray("spellingDetails")),
             overallFeedbackVi = obj.optString("overallFeedbackVi", ""),
-            providerLabel = "AI Cloud"
+            providerLabel = "Trợ lý ngữ pháp"
         )
     }
 

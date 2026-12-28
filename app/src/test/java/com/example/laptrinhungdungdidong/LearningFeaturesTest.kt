@@ -85,13 +85,21 @@ class LearningFeaturesTest {
         assertTrue(mixed.questions.any { it.format == "QUIZ" })
         assertTrue(mixed.questions.any { it.format == "FILL_BLANK" })
         mixed.questions.forEach { q ->
-            assertEquals(4, q.options.size)
-            assertTrue(q.options.contains(q.correctAnswer))
+            if (q.format == "DICTATION") {
+                assertTrue(q.correctAnswer.isNotBlank())
+            } else {
+                assertEquals(4, q.options.size)
+                assertTrue(q.options.contains(q.correctAnswer))
+            }
             assertTrue(q.explanationVi.isNotBlank())
         }
 
         val fillOnly = AiExerciseGenerator.generateOffline(words, ExerciseDifficulty.EASY, ExerciseFormat.FILL_BLANK, 5)
         assertEquals(5, fillOnly.questions.size)
         assertTrue(fillOnly.questions.all { it.format == "FILL_BLANK" })
+
+        val dictOnly = AiExerciseGenerator.generateOffline(words, ExerciseDifficulty.MEDIUM, ExerciseFormat.DICTATION, 3)
+        assertEquals(3, dictOnly.questions.size)
+        assertTrue(dictOnly.questions.all { it.format == "DICTATION" && it.correctAnswer.isNotBlank() })
     }
 }

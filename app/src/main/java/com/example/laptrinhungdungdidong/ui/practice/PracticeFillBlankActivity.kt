@@ -10,9 +10,12 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.lifecycle.lifecycleScope
 import com.example.laptrinhungdungdidong.R
 import com.example.laptrinhungdungdidong.data.learning.LearningStore
 import com.example.laptrinhungdungdidong.databinding.ActivityPracticeFillBlankBinding
+import com.example.laptrinhungdungdidong.utils.CloudExerciseEnricher
+import kotlinx.coroutines.launch
 
 class PracticeFillBlankActivity : AppCompatActivity() {
 
@@ -24,7 +27,7 @@ class PracticeFillBlankActivity : AppCompatActivity() {
         val bank: List<String>
     )
 
-    private val questions = listOf(
+    private val questions = mutableListOf(
         FillQuestion("She has a large ", " of English words.", "💡 Gợi ý: vốn từ vựng (danh từ)", "vocabulary",
             listOf("vocabulary", "grammar", "fluency", "reading", "listening", "speaking")),
         FillQuestion("He speaks English ", " after studying for 2 years.", "💡 Gợi ý: trôi chảy (trạng từ)", "fluently",
@@ -43,7 +46,7 @@ class PracticeFillBlankActivity : AppCompatActivity() {
     private var selectedWord: String? = null
     private var answered = false
     private var score = 0
-    private val userAnswers = Array(questions.size) { "" }
+    private val userAnswers = MutableList(questions.size) { "" }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,9 +62,49 @@ class PracticeFillBlankActivity : AppCompatActivity() {
         chips = listOf(binding.chip0, binding.chip1, binding.chip2, binding.chip3, binding.chip4, binding.chip5)
         binding.btnBack.setOnClickListener { finish() }
         binding.btnCheck.setOnClickListener { checkAnswer() }
+        binding.btnGenerateMore.setOnClickListener { generateMoreQuestions() }
         binding.btnNext.setOnClickListener { nextQuestion() }
 
         showQuestion()
+    }
+
+    private fun generateMoreQuestions() {
+        binding.btnGenerateMore.isEnabled = false
+        binding.btnCheck.isEnabled = false
+        binding.btnNext.isEnabled = false
+        binding.layoutGeneratingMore.visibility = View.VISIBLE
+
+        lifecycleScope.launch {
+            val pool = CloudExerciseEnricher.collectUserWords(this@PracticeFillBlankActivity)
+            val existing = questions.map { it.answer.lowercase() }.toSet()
+            val pick = pool.filter { it.term.lowercase() !in existing }.ifEmpty { pool.shuffled() }.take(5)
+            val enriched = CloudExerciseEnricher.enrichWordsVia9Router(this@PracticeFillBlankActivity, pick, 5)
+            if (isDestroyed || isFinishing) return@launch
+
+            val distractorsPool = listOf("resilient", "collaborate", "articulate", "strategy", "deadline", "feedback", "confident", "schedule")
+            val firstNewIdx = questions.size
+            enriched.forEach { item ->
+                val regex = Regex("\\b" + Regex.escape(item.word) + "\\b", RegexOption.IGNORE_CASE)
+                val match = regex.find(item.example)
+                val (before, after) = if (match != null) {
+                    item.example.substring(0, match.range.first) to item.example.substring(match.range.last + 1)
+                } else {
+                    "We often practice the word " to " in daily English."
+                }
+                val bank = (listOf(item.word) + distractorsPool.filterNot { it.equals(item.word, ignoreCase = true) }.shuffled().take(5)).shuffled()
+                questions.add(FillQuestion(before, after, "Gợi ý: ${item.meaning}", item.word, bank))
+                userAnswers.add("")
+            }
+            binding.layoutGeneratingMore.visibility = View.GONE
+            binding.btnGenerateMore.isEnabled = true
+            binding.btnCheck.isEnabled = true
+            binding.btnNext.isEnabled = true
+            if (enriched.isNotEmpty()) {
+                Toast.makeText(this@PracticeFillBlankActivity, "Đã tạo thêm ${enriched.size} câu điền từ mới!", Toast.LENGTH_SHORT).show()
+                currentIndex = firstNewIdx
+                showQuestion()
+            }
+        }
     }
 
     private fun showQuestion() {
@@ -138,7 +181,7 @@ class PracticeFillBlankActivity : AppCompatActivity() {
                 putExtra(PracticeResultActivity.EXTRA_SCORE, score)
                 putExtra(PracticeResultActivity.EXTRA_TOTAL, questions.size)
                 putExtra(PracticeResultActivity.EXTRA_QUESTIONS, questions.map { "${it.before}___${it.after}" }.toTypedArray())
-                putExtra(PracticeResultActivity.EXTRA_USER_ANS, userAnswers)
+                putExtra(PracticeResultActivity.EXTRA_USER_ANS, userAnswers.toTypedArray())
                 putExtra(PracticeResultActivity.EXTRA_CORRECT, questions.map { it.answer }.toTypedArray())
             })
             finish()

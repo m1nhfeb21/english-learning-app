@@ -19,15 +19,18 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.lifecycle.lifecycleScope
 import com.example.laptrinhungdungdidong.data.learning.LearningStore
 import com.example.laptrinhungdungdidong.databinding.ActivityPracticeSpeakingBinding
+import com.example.laptrinhungdungdidong.utils.CloudExerciseEnricher
 import com.example.laptrinhungdungdidong.utils.SpeakingScorer
 import com.example.laptrinhungdungdidong.utils.TtsHelper
+import kotlinx.coroutines.launch
 import java.util.Locale
 
 class PracticeSpeakingActivity : AppCompatActivity() {
 
-    private val prompts = listOf(
+    private val prompts = mutableListOf(
         "I practice speaking English every day." to "Tôi luyện nói tiếng Anh mỗi ngày.",
         "Could you speak a little more slowly?" to "Bạn có thể nói chậm hơn một chút không?",
         "Reading books helps me expand my vocabulary." to "Đọc sách giúp tôi mở rộng vốn từ vựng.",
@@ -39,8 +42,8 @@ class PracticeSpeakingActivity : AppCompatActivity() {
     private lateinit var ttsHelper: TtsHelper
     private var currentIndex = 0
     private var score = 0
-    private val scored = BooleanArray(prompts.size)
-    private val userAnswers = Array(prompts.size) { "" }
+    private val scored = MutableList(prompts.size) { false }
+    private val userAnswers = MutableList(prompts.size) { "" }
 
     private val micPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -80,9 +83,42 @@ class PracticeSpeakingActivity : AppCompatActivity() {
             }
         }
         binding.btnTypeFallback.setOnClickListener { showManualInputDialog() }
+        binding.btnGenerateMore.setOnClickListener { generateMoreSpeaking() }
         binding.btnNext.setOnClickListener { nextPrompt() }
 
         showPrompt()
+    }
+
+    private fun generateMoreSpeaking() {
+        binding.btnGenerateMore.isEnabled = false
+        binding.btnNext.isEnabled = false
+        binding.layoutGeneratingMore.visibility = View.VISIBLE
+
+        lifecycleScope.launch {
+            val pool = CloudExerciseEnricher.collectUserWords(this@PracticeSpeakingActivity)
+            val existing = prompts.map { it.first.lowercase() }.toSet()
+            val pick = pool.filter { item -> existing.none { it.contains(item.term.lowercase()) } }
+                .ifEmpty { pool.shuffled() }
+                .take(5)
+            val enriched = CloudExerciseEnricher.enrichWordsVia9Router(this@PracticeSpeakingActivity, pick, 5)
+            if (isDestroyed || isFinishing) return@launch
+
+            val firstNewIdx = prompts.size
+            enriched.forEach { item ->
+                prompts.add(item.example to "Từ trọng tâm: ${item.word} (${item.meaning})")
+                scored.add(false)
+                userAnswers.add("")
+            }
+            binding.layoutGeneratingMore.visibility = View.GONE
+            binding.btnGenerateMore.isEnabled = true
+            binding.btnNext.isEnabled = true
+
+            if (enriched.isNotEmpty()) {
+                Toast.makeText(this@PracticeSpeakingActivity, "Đã tạo thêm ${enriched.size} câu luyện nói mới!", Toast.LENGTH_SHORT).show()
+                currentIndex = firstNewIdx
+                showPrompt()
+            }
+        }
     }
 
     private fun showPrompt() {
@@ -93,7 +129,7 @@ class PracticeSpeakingActivity : AppCompatActivity() {
         binding.tvMeaning.text = vi
         binding.tvStatus.text = "Nhấn nút micro và đọc rõ câu phía trên."
         binding.tvResult.visibility = View.GONE
-        binding.btnNext.text = if (currentIndex >= prompts.lastIndex) "Xem kết quả" else "Câu tiếp theo ›"
+        binding.btnNext.text = if (currentIndex >= prompts.lastIndex) "Xem kết quả" else "Câu tiếp theo"
     }
 
     private fun launchSpeechRecognizer() {
@@ -105,7 +141,7 @@ class PracticeSpeakingActivity : AppCompatActivity() {
         try {
             speechLauncher.launch(intent)
         } catch (_: Exception) {
-            Toast.makeText(this, "Thiết bị không hỗ trợ nhận diện giọng nói — bạn có thể nhập tay.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Thiết bị không hỗ trợ nhận diện giọng nói — bạn có thể nhập thủ công.", Toast.LENGTH_LONG).show()
             showManualInputDialog()
         }
     }
@@ -113,9 +149,9 @@ class PracticeSpeakingActivity : AppCompatActivity() {
     private fun showManualInputDialog() {
         val et = EditText(this).apply { hint = "Nhập lại câu bạn vừa đọc..." }
         AlertDialog.Builder(this)
-            .setTitle("Kiểm tra phát âm thủ công")
+            .setTitle("Kiểm tra câu thủ công")
             .setView(et)
-            .setPositiveButton("Chấm điểm") { _, _ ->
+            .setPositiveButton("Kiểm tra") { _, _ ->
                 val text = et.text.toString().trim()
                 if (text.isNotEmpty()) handleSpoken(text)
             }
@@ -135,11 +171,11 @@ class PracticeSpeakingActivity : AppCompatActivity() {
 
         val ssb = SpannableStringBuilder()
         ssb.append("Bạn nói: \"$spoken\"\n")
-        ssb.append("Độ khớp: ${res.scorePercent}% (${if (res.passed) "Đạt ✅" else "Cần luyện thêm ❌"})\n\n")
+        ssb.append("Độ khớp: ${res.scorePercent}% (${if (res.passed) "Đạt" else "Cần luyện thêm"})\n\n")
         SpeakingScorer.normalizeWords(target).forEach { w ->
             val s = ssb.length
             ssb.append("$w ")
-            val color = if (res.matchedWords.contains(w)) Color.parseColor("#059669") else Color.parseColor("#DC2626")
+            val color = if (res.matchedWords.contains(w)) Color.parseColor("#167956") else Color.parseColor("#B91C1C")
             ssb.setSpan(ForegroundColorSpan(color), s, ssb.length - 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         binding.tvResult.text = ssb
@@ -157,7 +193,7 @@ class PracticeSpeakingActivity : AppCompatActivity() {
                 putExtra(PracticeResultActivity.EXTRA_SCORE, score)
                 putExtra(PracticeResultActivity.EXTRA_TOTAL, prompts.size)
                 putExtra(PracticeResultActivity.EXTRA_QUESTIONS, prompts.map { it.first }.toTypedArray())
-                putExtra(PracticeResultActivity.EXTRA_USER_ANS, userAnswers)
+                putExtra(PracticeResultActivity.EXTRA_USER_ANS, userAnswers.toTypedArray())
                 putExtra(PracticeResultActivity.EXTRA_CORRECT, prompts.map { it.first }.toTypedArray())
             })
             finish()

@@ -16,6 +16,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.laptrinhungdungdidong.R
 import com.example.laptrinhungdungdidong.data.api.ApiClient
 import com.example.laptrinhungdungdidong.data.models.*
 import com.example.laptrinhungdungdidong.data.session.SessionManager
@@ -48,6 +49,16 @@ class StudyActivity : AppCompatActivity() {
     private var savingSession = false
     private var isUnlearnedVisible = true
     private var isMasteredVisible = true
+    private data class DictationItem(
+        val text: String,
+        val targetWord: String,
+        val meaningVi: String,
+        val sourceLabel: String
+    )
+
+    private val dictationItems = mutableListOf<DictationItem>()
+    private var dictationIndex = 0
+
     private val startedAt = SystemClock.elapsedRealtime()
     private var cardShownAtMs = SystemClock.elapsedRealtime()
     private val recordings = mutableMapOf<Long, File>()
@@ -144,18 +155,45 @@ class StudyActivity : AppCompatActivity() {
         }
         binding.tabLearn.setOnClickListener { mode = "LEARN"; applyMode() }
         binding.tabReview.setOnClickListener { mode = "REVIEW"; applyMode() }
-        binding.tabDictation.setOnClickListener {
-            Toast.makeText(this, "Chức năng nghe chép chưa triển khai", Toast.LENGTH_SHORT).show()
+        binding.tabDictation.setOnClickListener { mode = "DICTATION"; applyMode() }
+
+        binding.btnDictPlay.setOnClickListener {
+            dictationItems.getOrNull(dictationIndex)?.let { ttsHelper.speak(it.text) }
         }
+        binding.btnDictSlow.setOnClickListener {
+            dictationItems.getOrNull(dictationIndex)?.let { ttsHelper.speak(it.text, slow = true) }
+        }
+        binding.btnDictAccent.setOnClickListener {
+            val next = if (ttsHelper.getAccent() == TtsHelper.ACCENT_US) TtsHelper.ACCENT_UK else TtsHelper.ACCENT_US
+            ttsHelper.setAccent(next)
+            updateAccentButton()
+            binding.btnDictAccent.text = if (next == TtsHelper.ACCENT_UK) "UK" else "US"
+            dictationItems.getOrNull(dictationIndex)?.let { ttsHelper.speak(it.text) }
+        }
+        binding.btnDictHint.setOnClickListener {
+            dictationItems.getOrNull(dictationIndex)?.let {
+                binding.tvDictHint.text = "Nghĩa tiếng Việt: ${it.meaningVi}"
+                binding.tvDictHint.visibility = View.VISIBLE
+            }
+        }
+        binding.btnDictCheck.setOnClickListener { checkDictation() }
+        binding.btnDictNext.setOnClickListener {
+            if (dictationItems.isNotEmpty()) {
+                dictationIndex = (dictationIndex + 1) % dictationItems.size
+                showDictationItem()
+            }
+        }
+        binding.btnDictGenerateMore.setOnClickListener { generateMoreDictation() }
+
         binding.btnToggleUnlearned.setOnClickListener {
             isUnlearnedVisible = !isUnlearnedVisible
             binding.rvUnlearnedCards.visibility = if (isUnlearnedVisible) View.VISIBLE else View.GONE
-            binding.btnToggleUnlearned.text = if (isUnlearnedVisible) "👁 Ẩn bớt" else "👁 Hiện lại"
+            binding.btnToggleUnlearned.text = if (isUnlearnedVisible) "Ẩn bớt" else "Hiện lại"
         }
         binding.btnToggleMastered.setOnClickListener {
             isMasteredVisible = !isMasteredVisible
             binding.rvMasteredCards.visibility = if (isMasteredVisible) View.VISIBLE else View.GONE
-            binding.btnToggleMastered.text = if (isMasteredVisible) "👁 Ẩn bớt" else "👁 Hiện lại"
+            binding.btnToggleMastered.text = if (isMasteredVisible) "Ẩn bớt" else "Hiện lại"
         }
         binding.tvHowToStudy.setOnClickListener {
             AlertDialog.Builder(this).setTitle("Học bằng SRS")
@@ -189,8 +227,131 @@ class StudyActivity : AppCompatActivity() {
         }
     }
 
+    private fun styleModeTab(tab: android.widget.TextView, active: Boolean) {
+        if (active) {
+            tab.setBackgroundResource(R.drawable.bg_burgundy_button)
+            tab.setTextColor(android.graphics.Color.WHITE)
+            tab.setTypeface(null, android.graphics.Typeface.BOLD)
+        } else {
+            tab.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+            tab.setTextColor(getColor(R.color.text_secondary))
+            tab.setTypeface(null, android.graphics.Typeface.NORMAL)
+        }
+        tab.alpha = 1f
+    }
+
+    private fun buildDictationListIfNeeded() {
+        if (dictationItems.isNotEmpty()) return
+        val seen = mutableSetOf<String>()
+        com.example.laptrinhungdungdidong.data.learning.LearningStore.getScannedWords(this).forEach { s ->
+            val key = s.term.lowercase()
+            if (seen.add(key)) {
+                dictationItems.add(DictationItem(s.term, s.term, s.definition.ifBlank { s.term }, s.source))
+            }
+        }
+        allCards.forEach { card ->
+            val key = card.term.lowercase()
+            if (seen.add(key)) {
+                dictationItems.add(DictationItem(card.term, card.term, card.definition, "Bộ thẻ"))
+            }
+        }
+    }
+
+    private fun showDictationItem() {
+        buildDictationListIfNeeded()
+        val item = dictationItems.getOrNull(dictationIndex)
+        if (item == null) {
+            binding.tvDictationCounter.text = "0 / 0"
+            binding.tvDictFeedback.text = "Chưa có từ vựng nào. Hãy thêm từ hoặc quét ảnh, hoặc bấm Tạo thêm câu nghe chép."
+            binding.tvDictFeedback.visibility = View.VISIBLE
+            return
+        }
+        binding.tvDictationCounter.text = "Câu ${dictationIndex + 1} / ${dictationItems.size}"
+        binding.tvDictationSource.text = item.sourceLabel
+        binding.etDictationInput.setText("")
+        binding.tvDictHint.visibility = View.GONE
+        binding.tvDictFeedback.visibility = View.GONE
+        binding.btnDictAccent.text = if (ttsHelper.getAccent() == TtsHelper.ACCENT_UK) "UK" else "US"
+        ttsHelper.speak(item.text)
+    }
+
+    private fun checkDictation() {
+        val item = dictationItems.getOrNull(dictationIndex) ?: return
+        val typed = binding.etDictationInput.text.toString().trim()
+        if (typed.isEmpty()) {
+            Toast.makeText(this, "Hãy nhập nội dung bạn nghe được.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val res = com.example.laptrinhungdungdidong.utils.SpeakingScorer.score(item.text, typed)
+        val ssb = android.text.SpannableStringBuilder()
+        ssb.append(if (res.passed) "Chính xác (${res.scorePercent}%)\n" else "Khớp ${res.scorePercent}% — Hãy xem lại đáp án:\n")
+        com.example.laptrinhungdungdidong.utils.SpeakingScorer.normalizeWords(item.text).forEach { w ->
+            val start = ssb.length
+            ssb.append("$w ")
+            val color = if (w in res.matchedWords) android.graphics.Color.parseColor("#167956")
+            else android.graphics.Color.parseColor("#B91C1C")
+            ssb.setSpan(android.text.style.ForegroundColorSpan(color), start, ssb.length - 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        ssb.append("\nĐáp án: ${item.text}\nNghĩa: ${item.meaningVi}")
+        binding.tvDictFeedback.text = ssb
+        binding.tvDictFeedback.visibility = View.VISIBLE
+        com.example.laptrinhungdungdidong.data.learning.LearningStore.recordWordReview(
+            this, item.targetWord, item.meaningVi, res.passed, 2500L
+        )
+    }
+
+    private fun generateMoreDictation() {
+        binding.btnDictGenerateMore.isEnabled = false
+        binding.btnDictCheck.isEnabled = false
+        binding.btnDictNext.isEnabled = false
+        binding.layoutDictLoading.visibility = View.VISIBLE
+
+        lifecycleScope.launch {
+            val pool = com.example.laptrinhungdungdidong.utils.CloudExerciseEnricher.collectUserWords(this@StudyActivity)
+            val existing = dictationItems.map { it.targetWord.lowercase() }.toSet()
+            val pick = pool.filter { it.term.lowercase() !in existing }.ifEmpty { pool.shuffled() }.take(5)
+            val enriched = com.example.laptrinhungdungdidong.utils.CloudExerciseEnricher.enrichWordsVia9Router(this@StudyActivity, pick, 5)
+            if (isDestroyed || isFinishing) return@launch
+
+            val firstNewIdx = dictationItems.size
+            enriched.forEach { item ->
+                dictationItems.add(
+                    DictationItem(
+                        text = item.example,
+                        targetWord = item.word,
+                        meaningVi = "${item.word} — ${item.meaning}",
+                        sourceLabel = if (item.fromCloud) "Câu mới" else "Luyện tập"
+                    )
+                )
+            }
+            binding.layoutDictLoading.visibility = View.GONE
+            binding.btnDictGenerateMore.isEnabled = true
+            binding.btnDictCheck.isEnabled = true
+            binding.btnDictNext.isEnabled = true
+            if (enriched.isNotEmpty()) {
+                Toast.makeText(this@StudyActivity, "Đã tạo thêm ${enriched.size} câu nghe chép mới!", Toast.LENGTH_SHORT).show()
+                dictationIndex = firstNewIdx
+                showDictationItem()
+            }
+        }
+    }
+
     private fun applyMode() {
         if (recorder.isRecording) stopRecording()
+        styleModeTab(binding.tabLearn, mode == "LEARN")
+        styleModeTab(binding.tabReview, mode == "REVIEW")
+        styleModeTab(binding.tabDictation, mode == "DICTATION")
+
+        if (mode == "DICTATION") {
+            binding.layoutFlashcardSection.visibility = View.GONE
+            binding.layoutDictationSection.visibility = View.VISIBLE
+            showDictationItem()
+            refreshLists()
+            return
+        }
+
+        binding.layoutFlashcardSection.visibility = View.VISIBLE
+        binding.layoutDictationSection.visibility = View.GONE
         cardsList.clear()
         val now = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).format(Date())
         cardsList.addAll(if (mode == "LEARN") allCards else allCards.filter { card ->
@@ -198,8 +359,6 @@ class StudyActivity : AppCompatActivity() {
             next == null || next.take(19) <= now
         })
         currentIndex = 0
-        binding.tabLearn.alpha = if (mode == "LEARN") 1f else 0.6f
-        binding.tabReview.alpha = if (mode == "REVIEW") 1f else 0.6f
         if (cardsList.isEmpty()) {
             showEmptyState(if (allCards.isEmpty()) "Bộ thẻ chưa có từ vựng"
             else "Chưa đến hạn ôn. Chọn tab Học để xem tất cả thẻ.")

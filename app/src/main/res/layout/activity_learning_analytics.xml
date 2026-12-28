@@ -200,7 +200,7 @@
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:text="Ngữ pháp &amp; Viết AI"
+                        android:text="Ngữ pháp &amp; Luyện viết"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp" />
                     <TextView
@@ -325,7 +325,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
-                android:text="Lịch sử luyện tập &amp; Viết AI"
+                android:text="Lịch sử luyện tập gần đây"
                 android:textColor="@color/text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />

@@ -10,10 +10,13 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
+import androidx.lifecycle.lifecycleScope
 import com.example.laptrinhungdungdidong.R
 import com.example.laptrinhungdungdidong.data.learning.LearningStore
 import com.example.laptrinhungdungdidong.databinding.ActivityPracticeListeningBinding
+import com.example.laptrinhungdungdidong.utils.CloudExerciseEnricher
 import com.example.laptrinhungdungdidong.utils.TtsHelper
+import kotlinx.coroutines.launch
 
 class PracticeListeningActivity : AppCompatActivity() {
 
@@ -24,7 +27,7 @@ class PracticeListeningActivity : AppCompatActivity() {
         val sentence: String
     )
 
-    private val questions = listOf(
+    private val questions = mutableListOf(
         ListenQuestion("vocabulary", listOf("vocabulary", "documentary", "dictionary", "laboratory"), 0, "She has a large vocabulary."),
         ListenQuestion("pronunciation", listOf("preparation", "pronunciation", "publication", "presentation"), 1, "Good pronunciation is key."),
         ListenQuestion("fluent", listOf("frequent", "relevant", "fluent", "pleasant"), 2, "He speaks fluent English."),
@@ -39,7 +42,7 @@ class PracticeListeningActivity : AppCompatActivity() {
     private var selectedIndex = -1
     private var answered = false
     private var score = 0
-    private val userAnswers = Array(questions.size) { "" }
+    private val userAnswers = MutableList(questions.size) { "" }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,9 +62,44 @@ class PracticeListeningActivity : AppCompatActivity() {
         binding.btnPlayAudio.setOnClickListener { ttsHelper.speak(questions[currentIndex].word) }
         optButtons.forEachIndexed { idx, btn -> btn.setOnClickListener { selectOption(idx) } }
         binding.btnCheck.setOnClickListener { checkAnswer() }
+        binding.btnGenerateMore.setOnClickListener { generateMoreQuestions() }
         binding.btnNext.setOnClickListener { nextQuestion() }
 
         showQuestion()
+    }
+
+    private fun generateMoreQuestions() {
+        binding.btnGenerateMore.isEnabled = false
+        binding.btnCheck.isEnabled = false
+        binding.btnNext.isEnabled = false
+        binding.layoutGeneratingMore.visibility = View.VISIBLE
+
+        lifecycleScope.launch {
+            val pool = CloudExerciseEnricher.collectUserWords(this@PracticeListeningActivity)
+            val existing = questions.map { it.word.lowercase() }.toSet()
+            val pick = pool.filter { it.term.lowercase() !in existing }.ifEmpty { pool.shuffled() }.take(5)
+            val enriched = CloudExerciseEnricher.enrichWordsVia9Router(this@PracticeListeningActivity, pick, 5)
+            if (isDestroyed || isFinishing) return@launch
+
+            val allWords = (questions.map { it.word } + enriched.map { it.word } +
+                listOf("strategy", "feedback", "deadline", "milestone", "confident", "schedule")).distinct()
+            val firstNewIdx = questions.size
+            enriched.forEach { item ->
+                val distractors = allWords.filterNot { it.equals(item.word, ignoreCase = true) }.shuffled().take(3)
+                val opts = (distractors + item.word).shuffled()
+                questions.add(ListenQuestion(item.word, opts, opts.indexOf(item.word), item.example))
+                userAnswers.add("")
+            }
+            binding.layoutGeneratingMore.visibility = View.GONE
+            binding.btnGenerateMore.isEnabled = true
+            binding.btnCheck.isEnabled = true
+            binding.btnNext.isEnabled = true
+            if (enriched.isNotEmpty()) {
+                Toast.makeText(this@PracticeListeningActivity, "Đã tạo thêm ${enriched.size} bài nghe mới!", Toast.LENGTH_SHORT).show()
+                currentIndex = firstNewIdx
+                showQuestion()
+            }
+        }
     }
 
     private fun showQuestion() {
@@ -151,7 +189,7 @@ class PracticeListeningActivity : AppCompatActivity() {
                 putExtra(PracticeResultActivity.EXTRA_SCORE, score)
                 putExtra(PracticeResultActivity.EXTRA_TOTAL, questions.size)
                 putExtra(PracticeResultActivity.EXTRA_QUESTIONS, questions.map { it.sentence }.toTypedArray())
-                putExtra(PracticeResultActivity.EXTRA_USER_ANS, userAnswers)
+                putExtra(PracticeResultActivity.EXTRA_USER_ANS, userAnswers.toTypedArray())
                 putExtra(PracticeResultActivity.EXTRA_CORRECT, questions.map { it.word }.toTypedArray())
             })
             finish()
