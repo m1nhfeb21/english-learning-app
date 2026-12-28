@@ -477,9 +477,10 @@ class StudyActivity : AppCompatActivity() {
         if (savingReview || savingSession) return
         savingReview = true
         setRatingEnabled(false)
+        val elapsedMs = (SystemClock.elapsedRealtime() - cardShownAtMs).coerceIn(300L, 60_000L)
         lifecycleScope.launch {
             try {
-                val res = ApiClient.service.reviewCard(CardReviewRequest(user.id, card.id, rating))
+                val res = ApiClient.service.reviewCard(CardReviewRequest(user.id, card.id, rating, elapsedMs))
                 val saved = res.body()
                 if (!res.isSuccessful || saved == null) {
                     Toast.makeText(this@StudyActivity, "Chưa lưu được độ khó (HTTP ${res.code()})", Toast.LENGTH_LONG).show()
@@ -487,7 +488,6 @@ class StudyActivity : AppCompatActivity() {
                 }
                 progress[card.id] = saved
                 ratedCards[card.id] = rating
-                val elapsedMs = (SystemClock.elapsedRealtime() - cardShownAtMs).coerceAtLeast(300L)
                 com.example.laptrinhungdungdidong.data.learning.LearningStore.recordWordReview(
                     this@StudyActivity, card.term, card.definition, rating != "AGAIN", elapsedMs
                 )

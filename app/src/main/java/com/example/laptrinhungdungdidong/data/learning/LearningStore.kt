@@ -170,6 +170,14 @@ object LearningStore {
             .sortedByDescending { it.avgResponseMs }
             .take(limit)
 
+    fun getWordReviewStats(context: Context): Triple<Int, Int, Long> {
+        val words = getWordMap(context).values
+        val reviews = words.sumOf { it.attempts }
+        val correct = words.sumOf { (it.attempts - it.missed).coerceAtLeast(0) }
+        val avgMs = if (reviews > 0) words.sumOf { it.totalResponseMs } / reviews else 0L
+        return Triple(reviews, correct, avgMs)
+    }
+
     fun getSummary(context: Context): LearningSummary {
         val attempts = getPracticeAttempts(context)
         val writings = getWritingReviews(context)

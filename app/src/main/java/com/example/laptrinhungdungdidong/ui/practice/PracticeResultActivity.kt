@@ -43,7 +43,7 @@ class PracticeResultActivity : AppCompatActivity() {
         ) {
             com.example.laptrinhungdungdidong.data.aws.SessionStore.withFreshToken(this) { idToken ->
                 com.example.laptrinhungdungdidong.data.aws.CloudApi().recordAttempt(
-                    idToken, type, score, total,
+                    idToken, toCloudExerciseType(type), score, total,
                     object : com.example.laptrinhungdungdidong.data.aws.CloudApi.JsonCallback {
                         override fun onSuccess(body: org.json.JSONObject) {}
                         override fun onError(code: Int, message: String) {}
@@ -121,6 +121,17 @@ class PracticeResultActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_TYPE = "result_type"
+
+        fun toCloudExerciseType(displayType: String): String {
+            val lower = displayType.lowercase()
+            return when {
+                lower.contains("nói") || lower.contains("speak") -> "Speaking"
+                lower.contains("nghe") || lower.contains("listen") || lower.contains("chép") -> "Listening"
+                lower.contains("điền") || lower.contains("fill") -> "FillBlank"
+                lower.contains("viết") || lower.contains("writ") -> "Writing"
+                else -> "Quiz"
+            }
+        }
         const val EXTRA_SCORE = "result_score"
         const val EXTRA_TOTAL = "result_total"
         const val EXTRA_QUESTIONS = "result_questions"

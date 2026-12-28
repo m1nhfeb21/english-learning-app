@@ -249,7 +249,7 @@ object AwsBackedApiService : ApiService {
                         .put("word", card.term)
                         .put("meaning", card.definition)
                         .put("isCorrect", request.rating.uppercase(Locale.US) != "AGAIN")
-                        .put("responseTimeMs", 1500)
+                        .put("responseTimeMs", if (request.responseTimeMs >= 50L) request.responseTimeMs else 1500L)
                 )
                 cloudApi.submitFlashcardSession(idToken, items, object : CloudApi.JsonCallback {
                     override fun onSuccess(body: JSONObject) {}
@@ -479,17 +479,24 @@ object AwsBackedApiService : ApiService {
         sessions.add(0, created)
         saveSessions(sessions.take(50))
 
-        SessionStore.withFreshToken(appContext()) { idToken ->
-            cloudApi.recordAttempt(
-                idToken,
-                request.studyMode ?: "FLASHCARD",
-                request.correctCards,
-                request.totalCards.coerceAtLeast(1),
-                object : CloudApi.JsonCallback {
-                    override fun onSuccess(body: JSONObject) {}
-                    override fun onError(code: Int, message: String) {}
-                }
-            )
+        val cloudExerciseType = when ((request.studyMode ?: "").uppercase(Locale.US)) {
+            "DICTATION" -> "Listening"
+            "WRITING" -> "Writing"
+            else -> null
+        }
+        if (cloudExerciseType != null && request.totalCards > 0) {
+            SessionStore.withFreshToken(appContext()) { idToken ->
+                cloudApi.recordAttempt(
+                    idToken,
+                    cloudExerciseType,
+                    request.correctCards.coerceIn(0, request.totalCards),
+                    request.totalCards,
+                    object : CloudApi.JsonCallback {
+                        override fun onSuccess(body: JSONObject) {}
+                        override fun onError(code: Int, message: String) {}
+                    }
+                )
+            }
         }
         return Response.success(created)
     }

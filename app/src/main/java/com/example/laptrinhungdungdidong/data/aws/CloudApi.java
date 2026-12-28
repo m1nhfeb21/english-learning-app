@@ -199,6 +199,11 @@ public class CloudApi {
         }
     }
 
+    public Call getAttemptsSummary(String idToken, JsonCallback callback) {
+        Request request = authBuilder("attempts/summary", idToken).get().build();
+        return enqueueJson(request, callback);
+    }
+
     public Call submitFlashcardSession(String idToken,
                                        org.json.JSONArray items,
                                        JsonCallback callback) {

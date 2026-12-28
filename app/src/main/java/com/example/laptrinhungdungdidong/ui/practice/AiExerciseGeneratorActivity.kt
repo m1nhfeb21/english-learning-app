@@ -486,7 +486,7 @@ class AiExerciseGeneratorActivity : AppCompatActivity() {
             showRunQuestion()
         } else {
             startActivity(Intent(this, PracticeResultActivity::class.java).apply {
-                putExtra(PracticeResultActivity.EXTRA_TYPE, "Bài tập AI (${selectedDifficulty.cefr})")
+                putExtra(PracticeResultActivity.EXTRA_TYPE, "Bài tập (${selectedDifficulty.cefr})")
                 putExtra(PracticeResultActivity.EXTRA_SCORE, runScore)
                 putExtra(PracticeResultActivity.EXTRA_TOTAL, generatedQuestions.size)
                 putExtra(PracticeResultActivity.EXTRA_QUESTIONS, generatedQuestions.map { it.prompt }.toTypedArray())

@@ -1,6 +1,11 @@
 package com.example.laptrinhungdungdidong.data.models
 
-data class CardReviewRequest(val userId: Long, val cardId: Long, val rating: String)
+data class CardReviewRequest(
+    val userId: Long,
+    val cardId: Long,
+    val rating: String,
+    val responseTimeMs: Long = 0L
+)
 data class CardProgressResponse(
     val cardId: Long,
     val status: String,
