@@ -21,6 +21,7 @@ import com.example.laptrinhungdungdidong.databinding.ActivityAiWritingBinding
 import com.example.laptrinhungdungdidong.utils.AiWritingEvaluator
 import com.example.laptrinhungdungdidong.utils.GeminiVisionScanner
 import com.example.laptrinhungdungdidong.utils.TtsHelper
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -128,13 +129,35 @@ class AiWritingActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemed
             return
         }
         binding.btnAiEvaluate.isEnabled = false
-        binding.pbAiLoading.visibility = View.VISIBLE
+        binding.btnAiEvaluate.text = "Đang chấm bài..."
+        binding.layoutAiLoading.visibility = View.VISIBLE
+        binding.tvAiLoadingTitle.text = "Đang chấm bài viết..."
+        binding.tvAiLoadingSub.text = "Đang kiểm tra mức độ bám sát chủ đề..."
         binding.layoutAiResult.visibility = View.GONE
 
         lifecycleScope.launch {
-            val result = AiWritingEvaluator.evaluate(this@AiWritingActivity, aiPrompts[promptIndex], text)
-            binding.btnAiEvaluate.isEnabled = true
-            binding.pbAiLoading.visibility = View.GONE
+            val statusMessages = listOf(
+                "Đang kiểm tra mức độ bám sát chủ đề...",
+                "Đang phân tích ngữ pháp và lỗi chính tả...",
+                "Đang đánh giá từ vựng và gợi ý cách diễn đạt..."
+            )
+            val statusJob = launch {
+                var idx = 0
+                while (true) {
+                    binding.tvAiLoadingSub.text = statusMessages[idx % statusMessages.size]
+                    idx++
+                    delay(1800L)
+                }
+            }
+
+            val result = try {
+                AiWritingEvaluator.evaluate(this@AiWritingActivity, aiPrompts[promptIndex], text)
+            } finally {
+                statusJob.cancel()
+                binding.btnAiEvaluate.isEnabled = true
+                binding.btnAiEvaluate.text = "Kiểm tra & Sửa lỗi"
+                binding.layoutAiLoading.visibility = View.GONE
+            }
 
             result.notice?.let { Toast.makeText(this@AiWritingActivity, it, Toast.LENGTH_SHORT).show() }
 

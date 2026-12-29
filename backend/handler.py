@@ -499,12 +499,12 @@ def parse_llm_evaluation_json(raw_text: str, fallback_text: str = "") -> dict[st
     grammar_errors = _format_error_strings(grammar_details)
     spelling_errors = _format_error_strings(spelling_details)
     feedback_vi = str(parsed.get("overallFeedbackVi", "")).strip()
+    feedback_vi = re.sub(r"^\s*IELTS\s+Writing\s*[^|\n]*\|\s*", "", feedback_vi, flags=re.IGNORECASE).strip()
     if not feedback_vi:
-        feedback_vi = "Giám khảo đã đánh giá bài viết của bạn theo tiêu chí IELTS Writing."
+        feedback_vi = "Đã đánh giá bài viết của bạn theo 4 tiêu chí: bám đề, mạch lạc, từ vựng và ngữ pháp."
 
     if rubric_clean is not None and "Đúng đề:" not in feedback_vi:
         header = (
-            f"IELTS Writing ~{estimated_band} | "
             f"Đúng đề: {rubric_clean['taskResponse']}/25 · "
             f"Mạch lạc: {rubric_clean['coherence']}/25 · "
             f"Từ vựng: {rubric_clean['lexicalResource']}/25 · "
@@ -633,8 +633,8 @@ def _invoke_9router_text(
 
 def _call_9router_evaluate(prompt_topic: str, user_text: str) -> dict[str, Any]:
     instructions = (
-        "Bạn là giám khảo chấm thi IELTS Writing khắt khe, công tâm và thực tế, chuyên chấm bài cho học viên Việt Nam. "
-        "KHÔNG ĐƯỢC cho điểm cao chỉ vì bài viết đúng ngữ pháp! Hãy chấm nghiêm ngặt theo 4 tiêu chí IELTS chính thức (mỗi tiêu chí 0-25, tổng score = 0-100):\n"
+        "Bạn là giáo viên chấm bài viết tiếng Anh khắt khe, công tâm và thực tế, chuyên chấm bài cho học viên Việt Nam. "
+        "KHÔNG ĐƯỢC cho điểm cao chỉ vì bài viết đúng ngữ pháp! Hãy chấm nghiêm ngặt theo 4 tiêu chí (mỗi tiêu chí 0-25, tổng score = 0-100):\n"
         "1. taskResponse (0-25): Trả lời đầy đủ mọi ý trong đề bài (Prompt topic), có lý do/ví dụ phát triển ý.\n"
         "   - Lạc đề hoàn toàn, vô nghĩa, hoặc không đúng ngôn ngữ: taskResponse <= 5, tổng score <= 30.\n"
         "   - Quá ngắn (< 15 từ hoặc chỉ 1 câu đơn sơ sài) dù đúng ngữ pháp 100%: taskResponse <= 10, tổng score <= 55.\n"
@@ -644,13 +644,13 @@ def _call_9router_evaluate(prompt_topic: str, user_text: str) -> dict[str, Any]:
         "4. grammarAccuracy (0-25): Độ chính xác ngữ pháp, chính tả, dấu câu VÀ độ đa dạng cấu trúc câu (chỉ viết câu đơn cơ bản đúng ngữ pháp không được tối đa 25/25).\n\n"
         "BẮT BUỘC trả về DUY NHẤT JSON hợp lệ với đúng cấu trúc:\n"
         "{\"score\": số nguyên 0-100 (bằng tổng 4 tiêu chí), "
-        "\"estimatedBand\": \"vd: 5.5\", "
         "\"rubric\": {\"taskResponse\": 0-25, \"coherence\": 0-25, \"lexicalResource\": 0-25, \"grammarAccuracy\": 0-25}, "
         "\"correctedText\": \"phiên bản tiếng Anh đã sửa tự nhiên, đúng ngữ pháp và sát đề hơn (giữ ý gốc của học viên, không tự bịa lạc ý)\", "
         "\"grammarErrors\": [{\"original\": \"từ/cụm sai ĐÚNG nguyên văn trong bài gốc\", \"correction\": \"từ/cụm đúng trong bài đã sửa\", \"explanationVi\": \"giải thích ngắn gọn HOÀN TOÀN BẰNG TIẾNG VIỆT\"}], "
         "\"spellingErrors\": [{\"original\": \"từ sai chính tả ĐÚNG nguyên văn trong bài gốc\", \"correction\": \"từ viết đúng trong bài đã sửa\", \"explanationVi\": \"giải thích ngắn gọn HOÀN TOÀN BẰNG TIẾNG VIỆT\"}], "
-        "\"overallFeedbackVi\": \"Nhận xét như giám khảo IELTS hoàn toàn bằng tiếng Việt, gồm 3 ý ngắn gọn: (1) Mức độ bám đề & điểm mạnh, (2) Điểm trừ chính cần khắc phục, (3) 1-2 gợi ý từ vựng hoặc cấu trúc để nâng band.\"}.\n"
+        "\"overallFeedbackVi\": \"Nhận xét tự nhiên hoàn toàn bằng tiếng Việt, gồm 3 ý ngắn gọn: (1) Mức độ bám đề & điểm mạnh, (2) Điểm trừ chính cần khắc phục, (3) 1-2 gợi ý từ vựng hoặc cấu trúc để viết hay hơn.\"}.\n"
         "QUY TẮC BẮT BUỘC:\n"
+        "- KHÔNG nhắc đến chữ 'IELTS' hay 'band' trong overallFeedbackVi.\n"
         "- KHÔNG bịa lỗi ngữ pháp nếu câu gốc đúng ngữ pháp; thay vào đó hãy trừ điểm vào taskResponse/coherence/lexicalResource và nói rõ trong overallFeedbackVi.\n"
         "- Mọi explanationVi và overallFeedbackVi PHẢI viết bằng tiếng Việt tự nhiên (chỉ để từ/cụm tiếng Anh trong ngoặc kép để đối chiếu)."
     )

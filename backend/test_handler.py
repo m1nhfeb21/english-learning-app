@@ -190,7 +190,7 @@ class BackendHelpersTest(unittest.TestCase):
             fallback_text="I enjoy reading every morning because it helps me stay focused throughout the day."
         )
         self.assertEqual(parsed["score"], 62)
-        self.assertIn("IELTS Writing ~6.0", parsed["overallFeedbackVi"])
+        self.assertNotIn("IELTS", parsed["overallFeedbackVi"])
         self.assertIn("Đúng đề: 14/25", parsed["overallFeedbackVi"])
         self.assertIn("Ngữ pháp: 17/25", parsed["overallFeedbackVi"])
 
