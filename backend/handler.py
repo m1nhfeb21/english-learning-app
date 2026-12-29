@@ -410,6 +410,37 @@ def _format_error_strings(details: list[dict[str, str]]) -> list[str]:
     return out
 
 
+def _score_to_ielts_band(score: int) -> str:
+    if score >= 92:
+        return "8.5"
+    if score >= 85:
+        return "8.0"
+    if score >= 78:
+        return "7.5"
+    if score >= 70:
+        return "7.0"
+    if score >= 63:
+        return "6.5"
+    if score >= 55:
+        return "6.0"
+    if score >= 48:
+        return "5.5"
+    if score >= 40:
+        return "5.0"
+    if score >= 32:
+        return "4.5"
+    if score >= 24:
+        return "4.0"
+    return "3.0"
+
+
+def _clamp_rubric_score(val: Any) -> int | None:
+    try:
+        return max(0, min(25, int(round(float(val)))))
+    except (TypeError, ValueError):
+        return None
+
+
 def parse_llm_evaluation_json(raw_text: str, fallback_text: str = "") -> dict[str, Any]:
     cleaned = raw_text.strip()
     fence_match = re.search(r"```(?:json)?\s*(\{.*?\})\s*```", cleaned, flags=re.DOTALL)
@@ -424,11 +455,43 @@ def parse_llm_evaluation_json(raw_text: str, fallback_text: str = "") -> dict[st
     if not isinstance(parsed, dict):
         raise ValueError("LLM output JSON is not an object")
 
+    raw_score_present = parsed.get("score") is not None
     try:
         score = int(round(float(parsed.get("score", 0))))
     except (TypeError, ValueError):
         score = 0
     score = max(0, min(100, score))
+
+    rubric_raw = parsed.get("rubric")
+    rubric_clean: dict[str, int] | None = None
+    if isinstance(rubric_raw, dict):
+        tr = _clamp_rubric_score(rubric_raw.get("taskResponse"))
+        cc = _clamp_rubric_score(rubric_raw.get("coherence"))
+        lr = _clamp_rubric_score(rubric_raw.get("lexicalResource"))
+        gra = _clamp_rubric_score(rubric_raw.get("grammarAccuracy"))
+        if tr is not None and cc is not None and lr is not None and gra is not None:
+            rubric_clean = {
+                "taskResponse": tr,
+                "coherence": cc,
+                "lexicalResource": lr,
+                "grammarAccuracy": gra,
+            }
+            rubric_total = tr + cc + lr + gra
+            if not raw_score_present or abs(score - rubric_total) > 10:
+                score = rubric_total
+
+    # Deterministic length guard: a very short sentence cannot score high even if grammatically correct.
+    word_count = len(re.findall(r"[A-Za-z0-9']+", fallback_text or ""))
+    if 0 < word_count < 10 and score > 55:
+        score = 55
+
+    estimated_band = str(parsed.get("estimatedBand", "")).strip() or _score_to_ielts_band(score)
+    if 0 < word_count < 10 and _score_to_ielts_band(score) != estimated_band:
+        try:
+            if float(estimated_band) > float(_score_to_ielts_band(score)):
+                estimated_band = _score_to_ielts_band(score)
+        except ValueError:
+            estimated_band = _score_to_ielts_band(score)
 
     corrected = str(parsed.get("correctedText", "")).strip() or fallback_text
     grammar_details = _normalize_error_details(parsed.get("grammarErrors"))
@@ -437,7 +500,17 @@ def parse_llm_evaluation_json(raw_text: str, fallback_text: str = "") -> dict[st
     spelling_errors = _format_error_strings(spelling_details)
     feedback_vi = str(parsed.get("overallFeedbackVi", "")).strip()
     if not feedback_vi:
-        feedback_vi = "AI đã kiểm tra bài viết của bạn."
+        feedback_vi = "Giám khảo đã đánh giá bài viết của bạn theo tiêu chí IELTS Writing."
+
+    if rubric_clean is not None and "Đúng đề:" not in feedback_vi:
+        header = (
+            f"IELTS Writing ~{estimated_band} | "
+            f"Đúng đề: {rubric_clean['taskResponse']}/25 · "
+            f"Mạch lạc: {rubric_clean['coherence']}/25 · "
+            f"Từ vựng: {rubric_clean['lexicalResource']}/25 · "
+            f"Ngữ pháp: {rubric_clean['grammarAccuracy']}/25"
+        )
+        feedback_vi = f"{header}\n{feedback_vi}"
 
     return {
         "score": score,
@@ -560,22 +633,33 @@ def _invoke_9router_text(
 
 def _call_9router_evaluate(prompt_topic: str, user_text: str) -> dict[str, Any]:
     instructions = (
-        "Bạn là giáo viên tiếng Anh chuyên sửa bài cho học viên Việt Nam. "
-        "Hãy đánh giá lỗi ngữ pháp và lỗi chính tả của đoạn viết tiếng Anh. "
-        "BẮT BUỘC trả về DUY NHẤT JSON hợp lệ với đúng cấu trúc sau: "
-        "{\"score\": số nguyên 0-100, "
-        "\"correctedText\": \"đoạn tiếng Anh đã sửa hoàn chỉnh\", "
-        "\"grammarErrors\": [{\"original\": \"từ/cụm sai đúng như trong bài gốc\", \"correction\": \"từ/cụm đúng trong bài đã sửa\", \"explanationVi\": \"giải thích ngắn gọn HOÀN TOÀN BẰNG TIẾNG VIỆT\"}], "
-        "\"spellingErrors\": [{\"original\": \"từ sai chính tả đúng như trong bài gốc\", \"correction\": \"từ viết đúng trong bài đã sửa\", \"explanationVi\": \"giải thích ngắn gọn HOÀN TOÀN BẰNG TIẾNG VIỆT\"}], "
-        "\"overallFeedbackVi\": \"nhận xét khích lệ ngắn gọn bằng tiếng Việt\"}. "
-        "QUY TẮC BẮT BUỘC: Mọi explanationVi và overallFeedbackVi PHẢI viết bằng tiếng Việt tự nhiên, KHÔNG viết câu giải thích bằng tiếng Anh (chỉ để từ tiếng Anh trong ngoặc kép để đối chiếu)."
+        "Bạn là giám khảo chấm thi IELTS Writing khắt khe, công tâm và thực tế, chuyên chấm bài cho học viên Việt Nam. "
+        "KHÔNG ĐƯỢC cho điểm cao chỉ vì bài viết đúng ngữ pháp! Hãy chấm nghiêm ngặt theo 4 tiêu chí IELTS chính thức (mỗi tiêu chí 0-25, tổng score = 0-100):\n"
+        "1. taskResponse (0-25): Trả lời đầy đủ mọi ý trong đề bài (Prompt topic), có lý do/ví dụ phát triển ý.\n"
+        "   - Lạc đề hoàn toàn, vô nghĩa, hoặc không đúng ngôn ngữ: taskResponse <= 5, tổng score <= 30.\n"
+        "   - Quá ngắn (< 15 từ hoặc chỉ 1 câu đơn sơ sài) dù đúng ngữ pháp 100%: taskResponse <= 10, tổng score <= 55.\n"
+        "   - Chỉ trả lời một nửa yêu cầu đề bài (ví dụ nêu thói quen nhưng quên giải thích 'why/tại sao'): taskResponse <= 14, tổng score <= 70.\n"
+        "2. coherence (0-25): Mạch lạc, bố cục rõ, liên kết câu tự nhiên (từ nối phù hợp, không đứt gãy).\n"
+        "3. lexicalResource (0-25): Từ vựng chính xác, collocation tự nhiên, tránh lặp từ đơn giản hoặc dịch word-by-word kiểu Việt-Anh.\n"
+        "4. grammarAccuracy (0-25): Độ chính xác ngữ pháp, chính tả, dấu câu VÀ độ đa dạng cấu trúc câu (chỉ viết câu đơn cơ bản đúng ngữ pháp không được tối đa 25/25).\n\n"
+        "BẮT BUỘC trả về DUY NHẤT JSON hợp lệ với đúng cấu trúc:\n"
+        "{\"score\": số nguyên 0-100 (bằng tổng 4 tiêu chí), "
+        "\"estimatedBand\": \"vd: 5.5\", "
+        "\"rubric\": {\"taskResponse\": 0-25, \"coherence\": 0-25, \"lexicalResource\": 0-25, \"grammarAccuracy\": 0-25}, "
+        "\"correctedText\": \"phiên bản tiếng Anh đã sửa tự nhiên, đúng ngữ pháp và sát đề hơn (giữ ý gốc của học viên, không tự bịa lạc ý)\", "
+        "\"grammarErrors\": [{\"original\": \"từ/cụm sai ĐÚNG nguyên văn trong bài gốc\", \"correction\": \"từ/cụm đúng trong bài đã sửa\", \"explanationVi\": \"giải thích ngắn gọn HOÀN TOÀN BẰNG TIẾNG VIỆT\"}], "
+        "\"spellingErrors\": [{\"original\": \"từ sai chính tả ĐÚNG nguyên văn trong bài gốc\", \"correction\": \"từ viết đúng trong bài đã sửa\", \"explanationVi\": \"giải thích ngắn gọn HOÀN TOÀN BẰNG TIẾNG VIỆT\"}], "
+        "\"overallFeedbackVi\": \"Nhận xét như giám khảo IELTS hoàn toàn bằng tiếng Việt, gồm 3 ý ngắn gọn: (1) Mức độ bám đề & điểm mạnh, (2) Điểm trừ chính cần khắc phục, (3) 1-2 gợi ý từ vựng hoặc cấu trúc để nâng band.\"}.\n"
+        "QUY TẮC BẮT BUỘC:\n"
+        "- KHÔNG bịa lỗi ngữ pháp nếu câu gốc đúng ngữ pháp; thay vào đó hãy trừ điểm vào taskResponse/coherence/lexicalResource và nói rõ trong overallFeedbackVi.\n"
+        "- Mọi explanationVi và overallFeedbackVi PHẢI viết bằng tiếng Việt tự nhiên (chỉ để từ/cụm tiếng Anh trong ngoặc kép để đối chiếu)."
     )
     user_message = f"Prompt topic: {prompt_topic or 'Free writing'}\nLearner writing:\n{user_text}"
     raw_text, used_model = _invoke_9router_text(
         instructions=instructions,
         user_message=user_message,
-        max_output_tokens=1200,
-        timeout=22,
+        max_output_tokens=1500,
+        timeout=25,
     )
     result = parse_llm_evaluation_json(raw_text, fallback_text=user_text)
     result["modelId"] = used_model

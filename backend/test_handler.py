@@ -170,6 +170,42 @@ class BackendHelpersTest(unittest.TestCase):
         self.assertEqual(used_model, "good-model")
         self.assertEqual(text, '{"ok": true}')
 
+    def test_parse_llm_evaluation_json_aligns_score_with_ielts_rubric_and_prepends_header(self):
+        raw = """{
+          "score": 95,
+          "estimatedBand": "6.0",
+          "rubric": {
+            "taskResponse": 14,
+            "coherence": 15,
+            "lexicalResource": 16,
+            "grammarAccuracy": 17
+          },
+          "correctedText": "I enjoy reading every morning.",
+          "grammarErrors": [],
+          "spellingErrors": [],
+          "overallFeedbackVi": "Cần phát triển thêm lý do để bám sát đề hơn."
+        }"""
+        parsed = handler.parse_llm_evaluation_json(
+            raw,
+            fallback_text="I enjoy reading every morning because it helps me stay focused throughout the day."
+        )
+        self.assertEqual(parsed["score"], 62)
+        self.assertIn("IELTS Writing ~6.0", parsed["overallFeedbackVi"])
+        self.assertIn("Đúng đề: 14/25", parsed["overallFeedbackVi"])
+        self.assertIn("Ngữ pháp: 17/25", parsed["overallFeedbackVi"])
+
+    def test_parse_llm_evaluation_json_caps_very_short_sentence(self):
+        raw = """{
+          "score": 90,
+          "estimatedBand": "8.0",
+          "correctedText": "I read books every day.",
+          "grammarErrors": [],
+          "spellingErrors": [],
+          "overallFeedbackVi": "Câu đúng ngữ pháp nhưng quá ngắn."
+        }"""
+        parsed = handler.parse_llm_evaluation_json(raw, fallback_text="I read books every day.")
+        self.assertLessEqual(parsed["score"], 55)
+
 
 
 if __name__ == "__main__":
