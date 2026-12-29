@@ -1,17 +1,25 @@
 package com.example.laptrinhungdungdidong.ui.auth
 
 import android.content.Intent
+import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
+import android.text.method.HideReturnsTransformationMethod
+import android.text.method.PasswordTransformationMethod
 import android.view.View
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updatePadding
+import com.example.laptrinhungdungdidong.BuildConfig
 import com.example.laptrinhungdungdidong.MainActivity
+import com.example.laptrinhungdungdidong.R
 import com.example.laptrinhungdungdidong.data.aws.CloudApi
 import com.example.laptrinhungdungdidong.data.aws.CognitoAuthApi
 import com.example.laptrinhungdungdidong.data.aws.SessionStore
@@ -29,21 +37,74 @@ class RegisterActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedA
     private lateinit var binding: ActivityRegisterBinding
     private lateinit var sessionManager: SessionManager
     private val cognitoApi by lazy { CognitoAuthApi() }
+    private var isPasswordVisible = false
+    private var isConfirmVisible = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = Color.TRANSPARENT
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = Color.WHITE
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = true
+        }
+
         binding = ActivityRegisterBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        val baseBottomPad = (24 * resources.displayMetrics.density).toInt()
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            binding.root.updatePadding(top = systemBars.top, bottom = systemBars.bottom)
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            binding.authSheet.updatePadding(bottom = baseBottomPad + bars.bottom)
             insets
         }
 
         sessionManager = SessionManager(this)
         binding.btnRegister.setOnClickListener { performRegister() }
+        binding.btnGoogleRegister.setOnClickListener { startGoogleSignIn() }
         binding.btnNavLogin.setOnClickListener { finish() }
+        binding.btnToggleRegPassword.setOnClickListener {
+            isPasswordVisible = !isPasswordVisible
+            applyPasswordToggle(binding.etRegisterPassword, binding.btnToggleRegPassword, isPasswordVisible)
+        }
+        binding.btnToggleRegConfirm.setOnClickListener {
+            isConfirmVisible = !isConfirmVisible
+            applyPasswordToggle(binding.etRegisterConfirmPassword, binding.btnToggleRegConfirm, isConfirmVisible)
+        }
+    }
+
+    private fun applyPasswordToggle(editText: EditText, toggle: ImageButton, visible: Boolean) {
+        val sel = editText.selectionEnd.coerceAtLeast(0)
+        editText.transformationMethod = if (visible) {
+            HideReturnsTransformationMethod.getInstance()
+        } else {
+            PasswordTransformationMethod.getInstance()
+        }
+        toggle.setImageResource(if (visible) R.drawable.ic_eye_off_outline else R.drawable.ic_eye_outline)
+        editText.setSelection(sel.coerceAtMost(editText.text?.length ?: 0))
+    }
+
+    private fun startGoogleSignIn() {
+        val verifier = CognitoAuthApi.generateCodeVerifier()
+        val state = CognitoAuthApi.generateState()
+        val challenge = CognitoAuthApi.generateCodeChallenge(verifier)
+        SessionStore.savePkce(this, verifier, state)
+
+        val url = CognitoAuthApi.buildGoogleAuthorizeUrl(
+            BuildConfig.COGNITO_DOMAIN,
+            BuildConfig.COGNITO_CLIENT_ID,
+            BuildConfig.COGNITO_REDIRECT_URI,
+            challenge,
+            state
+        )
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Exception) {
+            showError("Không mở được trình duyệt để đăng nhập Google.")
+        }
     }
 
     private fun performRegister() {
@@ -84,7 +145,7 @@ class RegisterActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedA
                 runOnUiThread {
                     if (isDestroyed || isFinishing) return@runOnUiThread
                     binding.btnRegister.isEnabled = true
-                    binding.btnRegister.text = "Đăng ký tài khoản"
+                    binding.btnRegister.text = "Đăng ký"
                     showConfirmOtpDialog(email, password, fullName)
                 }
             }
@@ -93,7 +154,7 @@ class RegisterActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedA
                 runOnUiThread {
                     if (isDestroyed || isFinishing) return@runOnUiThread
                     binding.btnRegister.isEnabled = true
-                    binding.btnRegister.text = "Đăng ký tài khoản"
+                    binding.btnRegister.text = "Đăng ký"
                     showError(message)
                 }
             }

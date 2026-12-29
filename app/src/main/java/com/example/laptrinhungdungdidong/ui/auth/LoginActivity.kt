@@ -1,21 +1,26 @@
 package com.example.laptrinhungdungdidong.ui.auth
 
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.text.InputType
+import android.text.method.HideReturnsTransformationMethod
+import android.text.method.PasswordTransformationMethod
 import android.view.View
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.core.view.updatePadding
 import com.example.laptrinhungdungdidong.BuildConfig
 import com.example.laptrinhungdungdidong.MainActivity
-import com.example.laptrinhungdungdidong.data.api.DemoApiService
+import com.example.laptrinhungdungdidong.R
 import com.example.laptrinhungdungdidong.data.aws.CloudApi
 import com.example.laptrinhungdungdidong.data.aws.CognitoAuthApi
 import com.example.laptrinhungdungdidong.data.aws.SessionStore
@@ -34,15 +39,27 @@ class LoginActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActi
     private lateinit var sessionManager: SessionManager
     private val cognitoApi by lazy { CognitoAuthApi() }
     private val cloudApi by lazy { CloudApi() }
+    private var isPasswordVisible = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        @Suppress("DEPRECATION")
+        window.statusBarColor = Color.TRANSPARENT
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = Color.WHITE
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = true
+        }
+
         binding = ActivityLoginBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
+        val baseBottomPad = (24 * resources.displayMetrics.density).toInt()
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
-            val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            binding.root.updatePadding(top = systemBars.top, bottom = systemBars.bottom)
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
+            binding.authSheet.updatePadding(bottom = baseBottomPad + bars.bottom)
             insets
         }
 
@@ -56,19 +73,25 @@ class LoginActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedActi
         binding.btnLogin.setOnClickListener { performLogin() }
         binding.btnGoogleLogin.setOnClickListener { startGoogleLogin() }
         binding.tvForgotPassword.setOnClickListener { showForgotPasswordDialog() }
-
-        binding.btnQuickLogin.visibility = View.VISIBLE
-        binding.btnQuickLogin.setOnClickListener {
-            SessionStore.clear(this)
-            DemoApiService.reset()
-            sessionManager.startDemoSession(DemoApiService.defaultDemoUser())
-            Toast.makeText(this, "Đang vào chế độ Demo", Toast.LENGTH_SHORT).show()
-            goToMainActivity()
+        binding.btnToggleLoginPassword.setOnClickListener {
+            isPasswordVisible = !isPasswordVisible
+            applyPasswordToggle(binding.etLoginPassword, binding.btnToggleLoginPassword, isPasswordVisible)
         }
 
         binding.btnNavRegister.setOnClickListener {
             startActivity(Intent(this, RegisterActivity::class.java))
         }
+    }
+
+    private fun applyPasswordToggle(editText: EditText, toggle: ImageButton, visible: Boolean) {
+        val sel = editText.selectionEnd.coerceAtLeast(0)
+        editText.transformationMethod = if (visible) {
+            HideReturnsTransformationMethod.getInstance()
+        } else {
+            PasswordTransformationMethod.getInstance()
+        }
+        toggle.setImageResource(if (visible) R.drawable.ic_eye_off_outline else R.drawable.ic_eye_outline)
+        editText.setSelection(sel.coerceAtMost(editText.text?.length ?: 0))
     }
 
     private fun performLogin() {
