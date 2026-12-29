@@ -41,6 +41,13 @@ class RoamingCatView @JvmOverloads constructor(
     private var facingRight = true
     private var initialized = false
 
+    private var perimeterTarget: View? = null
+    private var perimeterPos = 0f
+    private var perimeterDir = 1f
+    private var perimeterInitialized = false
+    private val myLoc = IntArray(2)
+    private val targetLoc = IntArray(2)
+
     private var isWalking = false
     private var stateUntilMs = 0L
     private var lastFrameMs = 0L
@@ -173,6 +180,44 @@ class RoamingCatView @JvmOverloads constructor(
         postInvalidateOnAnimation()
     }
 
+    fun setPerimeterTarget(target: View?) {
+        perimeterTarget = target
+        perimeterInitialized = false
+        isWalking = true
+        stateUntilMs = SystemClock.uptimeMillis() + 3600L
+        postInvalidateOnAnimation()
+    }
+
+    private fun computePerimeterRect(): RectF? {
+        val target = perimeterTarget ?: return null
+        if (width <= 0 || height <= 0 || target.width <= 0 || target.height <= 0) return null
+        getLocationInWindow(myLoc)
+        target.getLocationInWindow(targetLoc)
+        val relLeft = (targetLoc[0] - myLoc[0]).toFloat()
+        val relTop = (targetLoc[1] - myLoc[1]).toFloat()
+        val relRight = relLeft + target.width
+        val relBottom = relTop + target.height
+
+        val left = (relLeft + 20f * density).coerceIn(catSize * 0.45f, width * 0.25f)
+        val right = (relRight - 20f * density).coerceIn(width * 0.75f, width - catSize * 0.45f)
+        val top = (relTop - 10f * density).coerceIn(catSize * 0.8f, height * 0.55f)
+        val bottom = (relBottom - 26f * density).coerceIn(top + catSize, height - 30f * density)
+        return RectF(left, top, right, bottom)
+    }
+
+    private fun pointOnPerimeter(r: RectF, distRaw: Float): Triple<Float, Float, Boolean> {
+        val w = r.width().coerceAtLeast(1f)
+        val h = r.height().coerceAtLeast(1f)
+        val total = 2f * (w + h)
+        val d = ((distRaw % total) + total) % total
+        return when {
+            d < w -> Triple(r.left + d, r.top, perimeterDir > 0f)
+            d < w + h -> Triple(r.right, r.top + (d - w), false)
+            d < 2f * w + h -> Triple(r.right - (d - w - h), r.bottom, perimeterDir < 0f)
+            else -> Triple(r.left, r.bottom - (d - 2f * w - h), true)
+        }
+    }
+
     private fun pickNextWaypoint() {
         val minX = safeMargin + catSize * 0.5f
         val maxX = (width - safeMargin - catSize * 0.5f).coerceAtLeast(minX + 1f)
@@ -204,7 +249,34 @@ class RoamingCatView @JvmOverloads constructor(
         animTimeSec += dt
 
         // Update state machine (skip while vanishing)
-        if (!vanishing) {
+        val activePerimeter = computePerimeterRect()
+        if (activePerimeter != null) {
+            if (!perimeterInitialized) {
+                perimeterPos = activePerimeter.width() * 0.76f
+                perimeterInitialized = true
+                initialized = true
+                isWalking = true
+                stateUntilMs = now + 3600L
+            }
+            if (!vanishing) {
+                if (now >= stateUntilMs) {
+                    isWalking = !isWalking
+                    if (isWalking) {
+                        if (Random.nextFloat() < 0.25f) perimeterDir = -perimeterDir
+                        stateUntilMs = now + 3200L + Random.nextLong(2300L)
+                    } else {
+                        stateUntilMs = now + 1400L + Random.nextLong(1000L)
+                    }
+                }
+                if (isWalking) {
+                    perimeterPos += perimeterDir * speedPxPerSec * dt
+                }
+            }
+            val (px, py, faceR) = pointOnPerimeter(activePerimeter, perimeterPos)
+            catX = px
+            catY = py
+            facingRight = faceR
+        } else if (!vanishing) {
             if (now >= stateUntilMs) {
                 isWalking = !isWalking
                 if (isWalking) {

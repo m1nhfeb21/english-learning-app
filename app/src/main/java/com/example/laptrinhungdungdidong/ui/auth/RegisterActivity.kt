@@ -26,6 +26,7 @@ import com.example.laptrinhungdungdidong.data.aws.SessionStore
 import com.example.laptrinhungdungdidong.data.models.UserResponse
 import com.example.laptrinhungdungdidong.data.session.SessionManager
 import com.example.laptrinhungdungdidong.databinding.ActivityRegisterBinding
+import com.example.laptrinhungdungdidong.utils.UiPreferences
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -73,6 +74,19 @@ class RegisterActivity : com.example.laptrinhungdungdidong.ui.common.BaseThemedA
         binding.btnToggleRegConfirm.setOnClickListener {
             isConfirmVisible = !isConfirmVisible
             applyPasswordToggle(binding.etRegisterConfirmPassword, binding.btnToggleRegConfirm, isConfirmVisible)
+        }
+
+        binding.roamingCatView.setPerimeterTarget(binding.authSheet)
+        binding.roamingCatView.visibility = if (UiPreferences.isCatEnabled(this)) View.VISIBLE else View.GONE
+        binding.roamingCatView.onCatVanished = {
+            Toast.makeText(this, "Đã ẩn mèo đồng hành — bạn có thể bật lại trong Hồ sơ.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::binding.isInitialized) {
+            binding.roamingCatView.visibility = if (UiPreferences.isCatEnabled(this)) View.VISIBLE else View.GONE
         }
     }
 
