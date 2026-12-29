@@ -232,14 +232,14 @@ class CreateDeckActivity : com.example.laptrinhungdungdidong.ui.common.BaseTheme
                 val msg = if (GeminiVisionScanner.hasApiKey(this)) {
                     "Đã bật quét ảnh bằng ${GeminiVisionScanner.getProviderName(this)}!"
                 } else {
-                    "Đã chuyển về AI Offline"
+                    "Đã chuyển về chế độ mặc định"
                 }
                 Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
             }
             .setNeutralButton("Xóa cấu hình") { _, _ ->
                 GeminiVisionScanner.saveConfig(this, "", "", "")
                 updateGeminiKeyButton()
-                Toast.makeText(this, "Đã xóa cấu hình, dùng AI Offline", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Đã xóa cấu hình tùy chỉnh", Toast.LENGTH_SHORT).show()
             }
             .setNegativeButton("Đóng", null)
             .show()
@@ -304,7 +304,7 @@ class CreateDeckActivity : com.example.laptrinhungdungdidong.ui.common.BaseTheme
                 if (outcome.candidates.isEmpty()) {
                     showNoScanResultDialog(mode)
                 } else {
-                    showScanResultsDialog(outcome.candidates, mode, outcome.providerLabel)
+                    showScanResultsDialog(outcome.candidates, mode)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -344,8 +344,7 @@ class CreateDeckActivity : com.example.laptrinhungdungdidong.ui.common.BaseTheme
 
     private fun showScanResultsDialog(
         candidates: List<ScannedVocabCandidate>,
-        usedMode: ScanMode,
-        providerLabel: String
+        usedMode: ScanMode
     ) {
         val labels = candidates.map { c ->
             val defText = c.definition.ifBlank { "chưa có nghĩa" }
@@ -361,7 +360,7 @@ class CreateDeckActivity : com.example.laptrinhungdungdidong.ui.common.BaseTheme
         val altLabel = if (altMode == ScanMode.OBJECT) "Thử Quét vật thể" else "Thử Quét văn bản"
 
         val builder = AlertDialog.Builder(this)
-            .setTitle("Kết quả $providerLabel (${candidates.size} từ)")
+            .setTitle("Kết quả sau khi quét (${candidates.size} từ)")
             .setMultiChoiceItems(labels, checked) { _, which, isChecked ->
                 checked[which] = isChecked
             }

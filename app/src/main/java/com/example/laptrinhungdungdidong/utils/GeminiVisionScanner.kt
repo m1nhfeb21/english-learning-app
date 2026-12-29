@@ -102,7 +102,7 @@ object GeminiVisionScanner {
         val key = getApiKey(context)
         return when {
             baseUrl.isNotBlank() -> "9Router AI"
-            key.isBlank() -> "AI Offline"
+            key.isBlank() -> "Mặc định"
             isOpenRouterKey(key) -> "OpenRouter AI"
             else -> "Gemini AI"
         }

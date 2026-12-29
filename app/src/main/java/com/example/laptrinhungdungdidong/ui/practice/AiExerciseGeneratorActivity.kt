@@ -277,7 +277,7 @@ class AiExerciseGeneratorActivity : com.example.laptrinhungdungdidong.ui.common.
                         selectedTerms.add(it.term.lowercase())
                     }
                     renderWordChips()
-                    Toast.makeText(this@AiExerciseGeneratorActivity, "Đã thêm ${saved.size} từ quét từ ảnh (${outcome.providerLabel})", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@AiExerciseGeneratorActivity, "Đã thêm ${saved.size} từ sau khi quét", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
                 Toast.makeText(this@AiExerciseGeneratorActivity, "Lỗi quét ảnh: ${e.message}", Toast.LENGTH_SHORT).show()
