@@ -253,9 +253,30 @@ class PracticeSpeakingActivity : BaseThemedActivity() {
             binding.btnNext.isEnabled = true
 
             if (enriched.isNotEmpty()) {
-                Toast.makeText(this@PracticeSpeakingActivity, "Đã tạo thêm ${enriched.size} câu luyện nói mới!", Toast.LENGTH_SHORT).show()
-                currentIndex = firstNewIdx
-                showPrompt()
+                val msg = if (enriched.any { it.fromCloud }) {
+                    "Đã thêm ${enriched.size} câu luyện nói mới (tổng ${prompts.size} câu)"
+                } else {
+                    "Đã thêm ${enriched.size} câu luyện nói mới (chế độ ngoại tuyến, tổng ${prompts.size} câu)"
+                }
+                Toast.makeText(this@PracticeSpeakingActivity, msg, Toast.LENGTH_SHORT).show()
+                val currentAnswered = scored.getOrNull(currentIndex) == true ||
+                    userAnswers.getOrNull(currentIndex)?.isNotBlank() == true
+                val nextIdx = com.example.laptrinhungdungdidong.utils.PracticeQueueHelper.resolveIndexAfterAppend(
+                    currentIndex = currentIndex,
+                    previousSize = firstNewIdx,
+                    currentQuestionAnswered = currentAnswered,
+                    addedCount = enriched.size
+                )
+                if (nextIdx != currentIndex) {
+                    currentIndex = nextIdx
+                    showPrompt()
+                } else {
+                    val pct = ((currentIndex + 1) * 100) / prompts.size
+                    binding.tvCounter.text = "${currentIndex + 1} / ${prompts.size}"
+                    binding.progressBar.progress = pct
+                    binding.tvProgressLabel.text = "$pct%"
+                    binding.btnNext.text = if (currentIndex >= prompts.lastIndex) "Xem kết quả" else "Câu tiếp theo"
+                }
             }
         }
     }

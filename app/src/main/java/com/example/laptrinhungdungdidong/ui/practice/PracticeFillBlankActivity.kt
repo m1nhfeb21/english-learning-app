@@ -28,15 +28,15 @@ class PracticeFillBlankActivity : com.example.laptrinhungdungdidong.ui.common.Ba
     )
 
     private val questions = mutableListOf(
-        FillQuestion("She has a large ", " of English words.", "💡 Gợi ý: vốn từ vựng (danh từ)", "vocabulary",
+        FillQuestion("She has a large ", " of English words.", "Gợi ý: vốn từ vựng (danh từ)", "vocabulary",
             listOf("vocabulary", "grammar", "fluency", "reading", "listening", "speaking")),
-        FillQuestion("He speaks English ", " after studying for 2 years.", "💡 Gợi ý: trôi chảy (trạng từ)", "fluently",
+        FillQuestion("He speaks English ", " after studying for 2 years.", "Gợi ý: trôi chảy (trạng từ)", "fluently",
             listOf("slowly", "fluently", "loudly", "quickly", "quietly", "carefully")),
-        FillQuestion("Correct ", " is important when learning a language.", "💡 Gợi ý: phát âm (danh từ)", "pronunciation",
+        FillQuestion("Correct ", " is important when learning a language.", "Gợi ý: phát âm (danh từ)", "pronunciation",
             listOf("writing", "grammar", "pronunciation", "reading", "listening", "spelling")),
-        FillQuestion("The IELTS test measures your ", " in English.", "💡 Gợi ý: năng lực, thành thạo", "proficiency",
+        FillQuestion("The IELTS test measures your ", " in English.", "Gợi ý: năng lực, thành thạo", "proficiency",
             listOf("fluency", "accent", "proficiency", "vocabulary", "grammar", "tone")),
-        FillQuestion("You need to ", " new words every day to improve.", "💡 Gợi ý: ghi nhớ (động từ)", "memorize",
+        FillQuestion("You need to ", " new words every day to improve.", "Gợi ý: ghi nhớ (động từ)", "memorize",
             listOf("forget", "skip", "memorize", "ignore", "avoid", "delete"))
     )
 
@@ -82,6 +82,7 @@ class PracticeFillBlankActivity : com.example.laptrinhungdungdidong.ui.common.Ba
             if (isDestroyed || isFinishing) return@launch
 
             val distractorsPool = listOf("resilient", "collaborate", "articulate", "strategy", "deadline", "feedback", "confident", "schedule")
+            val extraFallbackWords = listOf("milestone", "fluent", "practice", "summary", "grammar", "improve", "clarity", "journal")
             val firstNewIdx = questions.size
             enriched.forEach { item ->
                 val regex = Regex("\\b" + Regex.escape(item.word) + "\\b", RegexOption.IGNORE_CASE)
@@ -91,7 +92,12 @@ class PracticeFillBlankActivity : com.example.laptrinhungdungdidong.ui.common.Ba
                 } else {
                     "We often practice the word " to " in daily English."
                 }
-                val bank = (listOf(item.word) + distractorsPool.filterNot { it.equals(item.word, ignoreCase = true) }.shuffled().take(5)).shuffled()
+                val bank = com.example.laptrinhungdungdidong.utils.PracticeQueueHelper.buildUniqueOptions(
+                    correct = item.word,
+                    candidatePool = distractorsPool,
+                    fallbackPool = extraFallbackWords,
+                    totalCount = 6
+                )
                 questions.add(FillQuestion(before, after, "Gợi ý: ${item.meaning}", item.word, bank))
                 userAnswers.add("")
             }
@@ -100,9 +106,26 @@ class PracticeFillBlankActivity : com.example.laptrinhungdungdidong.ui.common.Ba
             binding.btnCheck.isEnabled = true
             binding.btnNext.isEnabled = true
             if (enriched.isNotEmpty()) {
-                Toast.makeText(this@PracticeFillBlankActivity, "Đã tạo thêm ${enriched.size} câu điền từ mới!", Toast.LENGTH_SHORT).show()
-                currentIndex = firstNewIdx
-                showQuestion()
+                val msg = if (enriched.any { it.fromCloud }) {
+                    "Đã thêm ${enriched.size} câu điền từ mới (tổng ${questions.size} câu)"
+                } else {
+                    "Đã thêm ${enriched.size} câu điền từ mới (chế độ ngoại tuyến, tổng ${questions.size} câu)"
+                }
+                Toast.makeText(this@PracticeFillBlankActivity, msg, Toast.LENGTH_SHORT).show()
+                val nextIdx = com.example.laptrinhungdungdidong.utils.PracticeQueueHelper.resolveIndexAfterAppend(
+                    currentIndex = currentIndex,
+                    previousSize = firstNewIdx,
+                    currentQuestionAnswered = answered,
+                    addedCount = enriched.size
+                )
+                if (nextIdx != currentIndex) {
+                    currentIndex = nextIdx
+                    showQuestion()
+                } else {
+                    binding.tvCounter.text = "Câu ${currentIndex + 1} / ${questions.size}"
+                    binding.progressBar.progress = ((currentIndex + 1) * 100) / questions.size
+                    binding.btnNext.text = if (currentIndex >= questions.lastIndex) "Xem kết quả" else "Câu tiếp theo"
+                }
             }
         }
     }
@@ -120,7 +143,7 @@ class PracticeFillBlankActivity : com.example.laptrinhungdungdidong.ui.common.Ba
         binding.tvFeedback.visibility = View.GONE
         binding.btnCheck.visibility = View.VISIBLE
         binding.btnNext.visibility = View.GONE
-        binding.btnNext.text = if (currentIndex >= questions.lastIndex) "Xem kết quả" else "Câu tiếp theo ›"
+        binding.btnNext.text = if (currentIndex >= questions.lastIndex) "Xem kết quả" else "Câu tiếp theo"
 
         chips.forEachIndexed { idx, btn ->
             btn.text = q.bank[idx]
@@ -157,10 +180,10 @@ class PracticeFillBlankActivity : com.example.laptrinhungdungdidong.ui.common.Ba
         val ok = chosen.equals(q.answer, ignoreCase = true)
         if (ok) {
             score++
-            binding.tvFeedback.text = "✅ Chính xác! \"${q.answer}\""
+            binding.tvFeedback.text = "Chính xác! \"${q.answer}\""
             binding.tvFeedback.setTextColor(getColor(R.color.badge_green_text))
         } else {
-            binding.tvFeedback.text = "❌ Chưa đúng. Đáp án đúng là: ${q.answer}"
+            binding.tvFeedback.text = "Chưa đúng. Đáp án đúng là: ${q.answer}"
             binding.tvFeedback.setTextColor(getColor(R.color.badge_red_text))
         }
         LearningStore.recordWordReview(this, q.answer, q.hint, ok, 2200L)

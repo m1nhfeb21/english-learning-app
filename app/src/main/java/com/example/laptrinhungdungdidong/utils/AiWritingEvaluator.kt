@@ -15,6 +15,7 @@ import com.example.laptrinhungdungdidong.data.session.SessionManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -338,31 +339,37 @@ object AiWritingEvaluator {
         context: Context,
         prompt: String,
         text: String
-    ): WritingEvaluationResult? = suspendCancellableCoroutine { cont ->
-        SessionStore.withFreshToken(context) { idToken ->
-            if (idToken.isNullOrBlank()) {
-                if (cont.isActive) cont.resume(null)
-                return@withFreshToken
-            }
-            CloudApi().evaluateWriting(idToken, prompt, text, object : CloudApi.JsonCallback {
-                override fun onSuccess(body: JSONObject) {
-                    if (!cont.isActive) return
-                    val result = WritingEvaluationResult(
-                        score = body.optInt("score", 75).coerceIn(0, 100),
-                        originalText = text.trim(),
-                        correctedText = body.optString("correctedText", text.trim()),
-                        grammarDetails = parseDetails(body.optJSONArray("grammarDetails")),
-                        spellingDetails = parseDetails(body.optJSONArray("spellingDetails")),
-                        overallFeedbackVi = body.optString("overallFeedbackVi", ""),
-                        providerLabel = "Trợ lý ngữ pháp"
-                    )
-                    cont.resume(result)
+    ): WritingEvaluationResult? = withTimeoutOrNull(35_000L) {
+        if (!SessionStore.isSignedIn(context)) return@withTimeoutOrNull null
+        suspendCancellableCoroutine { cont ->
+            var activeCall: okhttp3.Call? = null
+            cont.invokeOnCancellation { activeCall?.cancel() }
+            SessionStore.withFreshToken(context) { idToken ->
+                if (!cont.isActive) return@withFreshToken
+                if (idToken.isNullOrBlank()) {
+                    cont.resume(null)
+                    return@withFreshToken
                 }
+                activeCall = CloudApi().evaluateWriting(idToken, prompt, text, object : CloudApi.JsonCallback {
+                    override fun onSuccess(body: JSONObject) {
+                        if (!cont.isActive) return
+                        val result = WritingEvaluationResult(
+                            score = body.optInt("score", 75).coerceIn(0, 100),
+                            originalText = text.trim(),
+                            correctedText = body.optString("correctedText", text.trim()),
+                            grammarDetails = parseDetails(body.optJSONArray("grammarDetails")),
+                            spellingDetails = parseDetails(body.optJSONArray("spellingDetails")),
+                            overallFeedbackVi = body.optString("overallFeedbackVi", ""),
+                            providerLabel = "Trợ lý ngữ pháp"
+                        )
+                        cont.resume(result)
+                    }
 
-                override fun onError(code: Int, message: String) {
-                    if (cont.isActive) cont.resume(null)
-                }
-            })
+                    override fun onError(code: Int, message: String) {
+                        if (cont.isActive) cont.resume(null)
+                    }
+                })
+            }
         }
     }
 
@@ -421,7 +428,7 @@ object AiWritingEvaluator {
 
         val feedback = when {
             grammarErrors.isEmpty() && spellingErrors.isEmpty() ->
-                "Câu viết rõ ràng, đúng ngữ pháp và chính tả cơ bản! Bạn có thể cấu hình thêm AI Key để nhận phân tích sâu hơn về từ vựng và phong cách viết."
+                "Câu viết rõ ràng, đúng ngữ pháp và chính tả cơ bản!"
             score >= 80 ->
                 "Bài viết khá tốt! Chỉ có ${grammarErrors.size + spellingErrors.size} lỗi nhỏ, xem phần tô màu đỏ/xanh bên trên để sửa lại nhé."
             score >= 60 ->

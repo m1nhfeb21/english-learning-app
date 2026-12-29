@@ -36,6 +36,7 @@ class PracticeQuizActivity : com.example.laptrinhungdungdidong.ui.common.BaseThe
     private var answered = false
     private var score = 0
     private var timer: CountDownTimer? = null
+    private var remainingTimerMs = 30_000L
     private var shownAtMs = 0L
     private val userAnswers = mutableListOf<String>()
 
@@ -109,6 +110,7 @@ class PracticeQuizActivity : com.example.laptrinhungdungdidong.ui.common.BaseThe
     }
 
     private fun generateMoreQuestions() {
+        timer?.cancel()
         binding.btnGenerateMore.isEnabled = false
         binding.btnCheck.isEnabled = false
         binding.btnNext.isEnabled = false
@@ -121,13 +123,21 @@ class PracticeQuizActivity : com.example.laptrinhungdungdidong.ui.common.BaseThe
             val enriched = com.example.laptrinhungdungdidong.utils.CloudExerciseEnricher.enrichWordsVia9Router(this@PracticeQuizActivity, pick, 5)
             if (isDestroyed || isFinishing) return@launch
 
-            val allDefs = (items.map { it.options[it.correctIndex] } + enriched.map { it.meaning } +
-                listOf("sự kiên nhẫn", "lịch trình", "chiến lược", "chất lượng", "mục tiêu")).distinct()
+            val fallbackMeanings = listOf(
+                "sự kiên nhẫn", "lịch trình", "chiến lược", "chất lượng", "mục tiêu",
+                "kinh nghiệm", "phản hồi", "kết quả", "sự tự tin", "cơ hội"
+            )
+            val allDefs = (items.map { it.options[it.correctIndex] } + enriched.map { it.meaning }).distinct()
             val firstNewIdx = items.size
             enriched.forEach { item ->
-                val distractors = allDefs.filterNot { it.equals(item.meaning, ignoreCase = true) }.shuffled().take(3)
-                val opts = (distractors + item.meaning).shuffled()
-                items.add(QuizItem("Nghĩa của từ \"${item.word}\" là gì?", item.word, opts, opts.indexOf(item.meaning)))
+                val opts = com.example.laptrinhungdungdidong.utils.PracticeQueueHelper.buildUniqueOptions(
+                    correct = item.meaning,
+                    candidatePool = allDefs,
+                    fallbackPool = fallbackMeanings,
+                    totalCount = 4
+                )
+                val correctIdx = opts.indexOfFirst { it.equals(item.meaning, ignoreCase = true) }.coerceAtLeast(0)
+                items.add(QuizItem("Nghĩa của từ \"${item.word}\" là gì?", item.word, opts, correctIdx))
                 userAnswers.add("")
             }
             binding.layoutGeneratingMore.visibility = View.GONE
@@ -135,11 +145,50 @@ class PracticeQuizActivity : com.example.laptrinhungdungdidong.ui.common.BaseThe
             binding.btnCheck.isEnabled = true
             binding.btnNext.isEnabled = true
             if (enriched.isNotEmpty()) {
-                Toast.makeText(this@PracticeQuizActivity, "Đã tạo thêm ${enriched.size} câu trắc nghiệm mới!", Toast.LENGTH_SHORT).show()
-                currentIndex = firstNewIdx
-                showQuestion()
+                val msg = if (enriched.any { it.fromCloud }) {
+                    "Đã thêm ${enriched.size} câu trắc nghiệm mới (tổng ${items.size} câu)"
+                } else {
+                    "Đã thêm ${enriched.size} câu mới (chế độ ngoại tuyến, tổng ${items.size} câu)"
+                }
+                Toast.makeText(this@PracticeQuizActivity, msg, Toast.LENGTH_SHORT).show()
+                val nextIdx = com.example.laptrinhungdungdidong.utils.PracticeQueueHelper.resolveIndexAfterAppend(
+                    currentIndex = currentIndex,
+                    previousSize = firstNewIdx,
+                    currentQuestionAnswered = answered,
+                    addedCount = enriched.size
+                )
+                if (nextIdx != currentIndex) {
+                    currentIndex = nextIdx
+                    showQuestion()
+                } else {
+                    binding.tvCounter.text = "Câu ${currentIndex + 1} / ${items.size}"
+                    binding.progressBar.progress = ((currentIndex + 1) * 100) / items.size
+                    binding.btnNext.text = if (currentIndex >= items.lastIndex) "Xem kết quả" else "Câu tiếp theo"
+                    if (!answered) {
+                        startTimer(remainingTimerMs.coerceAtLeast(5_000L))
+                    }
+                }
+            } else if (!answered) {
+                startTimer(remainingTimerMs.coerceAtLeast(5_000L))
             }
         }
+    }
+
+    private fun startTimer(durationMs: Long) {
+        timer?.cancel()
+        remainingTimerMs = durationMs
+        timer = object : CountDownTimer(durationMs, 1000L) {
+            override fun onTick(ms: Long) {
+                remainingTimerMs = ms
+                binding.tvTimer.text = "${ms / 1000}s"
+            }
+
+            override fun onFinish() {
+                remainingTimerMs = 0L
+                binding.tvTimer.text = "0s"
+                if (!answered) checkAnswer(timeout = true)
+            }
+        }.start()
     }
 
     private fun showQuestion() {
@@ -148,6 +197,7 @@ class PracticeQuizActivity : com.example.laptrinhungdungdidong.ui.common.BaseThe
         selectedIndex = -1
         answered = false
         shownAtMs = System.currentTimeMillis()
+        remainingTimerMs = 30_000L
 
         binding.tvCounter.text = "Câu ${currentIndex + 1} / ${items.size}"
         binding.tvScore.text = "Điểm: $score"
@@ -156,7 +206,7 @@ class PracticeQuizActivity : com.example.laptrinhungdungdidong.ui.common.BaseThe
         binding.tvFeedback.visibility = View.GONE
         binding.btnCheck.visibility = View.VISIBLE
         binding.btnNext.visibility = View.GONE
-        binding.btnNext.text = if (currentIndex >= items.lastIndex) "Xem kết quả" else "Câu tiếp theo ›"
+        binding.btnNext.text = if (currentIndex >= items.lastIndex) "Xem kết quả" else "Câu tiếp theo"
 
         val letters = listOf("A", "B", "C", "D")
         optButtons.forEachIndexed { idx, btn ->
@@ -166,16 +216,8 @@ class PracticeQuizActivity : com.example.laptrinhungdungdidong.ui.common.BaseThe
             btn.isEnabled = true
         }
 
-        timer = object : CountDownTimer(30_000L, 1000L) {
-            override fun onTick(ms: Long) {
-                binding.tvTimer.text = "${ms / 1000}s"
-            }
-
-            override fun onFinish() {
-                binding.tvTimer.text = "0s"
-                if (!answered) checkAnswer(timeout = true)
-            }
-        }.start()
+        binding.tvTimer.text = "30s"
+        startTimer(30_000L)
     }
 
     private fun selectOption(index: Int) {
@@ -207,10 +249,10 @@ class PracticeQuizActivity : com.example.laptrinhungdungdidong.ui.common.BaseThe
 
         if (ok) {
             score++
-            binding.tvFeedback.text = "✅ Chính xác!"
+            binding.tvFeedback.text = "Chính xác!"
             binding.tvFeedback.setTextColor(getColor(R.color.badge_green_text))
         } else {
-            binding.tvFeedback.text = "❌ Đáp án đúng: ${item.options[item.correctIndex]}"
+            binding.tvFeedback.text = "Đáp án đúng: ${item.options[item.correctIndex]}"
             binding.tvFeedback.setTextColor(getColor(R.color.badge_red_text))
         }
         LearningStore.recordWordReview(this, item.word, item.options[item.correctIndex], ok, elapsed)

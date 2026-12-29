@@ -1,6 +1,7 @@
 package com.example.laptrinhungdungdidong.utils
 
 import android.content.Context
+import android.util.Log
 import com.example.laptrinhungdungdidong.data.api.ApiClient
 import com.example.laptrinhungdungdidong.data.aws.CloudApi
 import com.example.laptrinhungdungdidong.data.aws.SessionStore
@@ -12,7 +13,10 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import kotlin.coroutines.resume
 
@@ -97,10 +101,13 @@ object CloudExerciseEnricher {
 
         if (!idToken.isNullOrBlank()) {
             val cloudApi = CloudApi()
+            val semaphore = Semaphore(2)
             coroutineScope {
                 batch.map { item ->
                     async {
-                        val cloud = callEnrich(cloudApi, idToken, item.term)
+                        val cloud = semaphore.withPermit {
+                            callEnrichWithTimeout(cloudApi, idToken, item)
+                        }
                         cloud ?: fallbackEnriched(item)
                     }
                 }.awaitAll()
@@ -111,28 +118,45 @@ object CloudExerciseEnricher {
     }
 
     private suspend fun getFreshIdToken(context: Context): String? =
-        suspendCancellableCoroutine { cont ->
-            SessionStore.withFreshToken(context) { token ->
-                if (cont.isActive) cont.resume(token)
+        withTimeoutOrNull(12_000L) {
+            if (!SessionStore.isSignedIn(context)) return@withTimeoutOrNull null
+            suspendCancellableCoroutine { cont ->
+                SessionStore.withFreshToken(context) { token ->
+                    if (cont.isActive) cont.resume(token)
+                }
             }
         }
 
-    private suspend fun callEnrich(cloudApi: CloudApi, idToken: String, word: String): EnrichedVocab? =
+    private suspend fun callEnrichWithTimeout(
+        cloudApi: CloudApi,
+        idToken: String,
+        item: SavedVocabItem
+    ): EnrichedVocab? = withTimeoutOrNull(25_000L) {
+        callEnrich(cloudApi, idToken, item)
+    }
+
+    private suspend fun callEnrich(
+        cloudApi: CloudApi,
+        idToken: String,
+        item: SavedVocabItem
+    ): EnrichedVocab? =
         suspendCancellableCoroutine { cont ->
-            cloudApi.enrichFlashcard(idToken, word, object : CloudApi.JsonCallback {
+            val word = item.term
+            val call = cloudApi.enrichFlashcard(idToken, word, object : CloudApi.JsonCallback {
                 override fun onSuccess(body: JSONObject) {
                     if (!cont.isActive) return
                     val meaning = body.optString("meaning", "").trim()
                     val example = body.optString("example", "").trim()
                     val type = body.optString("type", "Word").trim()
                     if (example.isBlank() && meaning.isBlank()) {
+                        Log.w("CloudExerciseEnricher", "enrich empty payload word=$word")
                         cont.resume(null)
                     } else {
                         cont.resume(
                             EnrichedVocab(
                                 word = word,
                                 wordType = type.ifBlank { "Word" },
-                                meaning = meaning.ifBlank { word },
+                                meaning = meaning.ifBlank { item.definition.ifBlank { word } },
                                 example = example.ifBlank { "I try to use $word in daily conversation." },
                                 fromCloud = true
                             )
@@ -141,9 +165,11 @@ object CloudExerciseEnricher {
                 }
 
                 override fun onError(code: Int, message: String) {
+                    Log.w("CloudExerciseEnricher", "enrich failed word=$word code=$code msg=$message")
                     if (cont.isActive) cont.resume(null)
                 }
             })
+            cont.invokeOnCancellation { call?.cancel() }
         }
 
     private fun fallbackEnriched(item: SavedVocabItem): EnrichedVocab {

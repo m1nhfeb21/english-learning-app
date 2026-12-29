@@ -22,7 +22,7 @@ class ReminderReceiver : BroadcastReceiver() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "daily_study_reminder"
+        private const val CHANNEL_ID = "daily_study_reminder_v2"
         private const val NOTIFICATION_ID = 2026
 
         fun showNotification(context: Context, title: String, message: String) {
@@ -31,9 +31,11 @@ class ReminderReceiver : BroadcastReceiver() {
                 val channel = NotificationChannel(
                     CHANNEL_ID,
                     "Nhắc học hằng ngày",
-                    NotificationManager.IMPORTANCE_DEFAULT
+                    NotificationManager.IMPORTANCE_HIGH
                 ).apply {
                     description = "Thông báo nhắc ôn tập từ vựng mỗi ngày"
+                    enableVibration(true)
+                    enableLights(true)
                 }
                 manager.createNotificationChannel(channel)
             }
@@ -53,6 +55,9 @@ class ReminderReceiver : BroadcastReceiver() {
                 .setContentTitle(title)
                 .setContentText(message)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
                 .setAutoCancel(true)
                 .setContentIntent(pi)
                 .build()

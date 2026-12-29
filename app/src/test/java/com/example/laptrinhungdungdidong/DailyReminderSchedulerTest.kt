@@ -73,4 +73,14 @@ class DailyReminderSchedulerTest {
         assertEquals(23, highCal.get(Calendar.HOUR_OF_DAY))
         assertEquals(59, highCal.get(Calendar.MINUTE))
     }
+
+    @Test
+    fun shouldApplyCloudSettings_respectsLocalOverwriteGuard() {
+        val now = 1_000_000L
+        assertEquals(true, DailyReminderScheduler.shouldApplyCloudSettings(0L, now))
+        assertEquals(false, DailyReminderScheduler.shouldApplyCloudSettings(now - 5_000L, now))
+        assertEquals(false, DailyReminderScheduler.shouldApplyCloudSettings(now - (DailyReminderScheduler.CLOUD_OVERWRITE_GUARD_MS - 1L), now))
+        assertEquals(true, DailyReminderScheduler.shouldApplyCloudSettings(now - DailyReminderScheduler.CLOUD_OVERWRITE_GUARD_MS, now))
+        assertEquals(true, DailyReminderScheduler.shouldApplyCloudSettings(now - 120_000L, now))
+    }
 }

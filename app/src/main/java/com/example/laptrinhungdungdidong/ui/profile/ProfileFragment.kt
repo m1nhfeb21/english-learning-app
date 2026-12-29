@@ -1,6 +1,7 @@
 package com.example.laptrinhungdungdidong.ui.profile
 
 import android.Manifest
+import android.app.AlertDialog
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -40,6 +41,7 @@ class ProfileFragment : Fragment() {
     }
 
     private var pendingTestReminder = false
+    private var pendingReminderTime: Pair<Int, Int>? = null
     private var updatingReminderUi = false
     private val requestNotifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
@@ -49,14 +51,13 @@ class ProfileFragment : Fragment() {
                 Toast.makeText(requireContext(), "Đã gửi thông báo nhắc học thử!", Toast.LENGTH_SHORT).show()
             } else {
                 val ctx = requireContext()
-                val h = DailyReminderScheduler.getHour(ctx)
-                val m = DailyReminderScheduler.getMinute(ctx)
-                DailyReminderScheduler.save(ctx, true, h, m)
-                syncReminderToAws(ctx, true, h, m)
-                Toast.makeText(ctx, "Đã bật nhắc học lúc ${String.format(Locale.US, "%02d:%02d", h, m)}", Toast.LENGTH_SHORT).show()
+                val (h, m) = pendingReminderTime ?: (DailyReminderScheduler.getHour(ctx) to DailyReminderScheduler.getMinute(ctx))
+                pendingReminderTime = null
+                applyAndScheduleReminder(h, m)
             }
         } else {
             pendingTestReminder = false
+            pendingReminderTime = null
             updatingReminderUi = true
             try {
                 binding.swDailyReminder.isChecked = false
@@ -99,6 +100,7 @@ class ProfileFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        context?.let { DailyReminderScheduler.rescheduleIfEnabled(it) }
         loadUserData()
         if (_binding != null) {
             val enabled = com.example.laptrinhungdungdidong.utils.UiPreferences.isCatEnabled(requireContext())
@@ -130,8 +132,11 @@ class ProfileFragment : Fragment() {
                                     val enabled = rem.optBoolean("enabled", DailyReminderScheduler.isEnabled(appCtx))
                                     val hour = rem.optInt("hour", DailyReminderScheduler.getHour(appCtx)).coerceIn(0, 23)
                                     val minute = rem.optInt("minute", DailyReminderScheduler.getMinute(appCtx)).coerceIn(0, 59)
-                                    DailyReminderScheduler.applyCloudSettings(appCtx, enabled, hour, minute)
-                                    Triple(enabled, hour, minute)
+                                    if (DailyReminderScheduler.applyCloudSettings(appCtx, enabled, hour, minute)) {
+                                        Triple(enabled, hour, minute)
+                                    } else {
+                                        null
+                                    }
                                 } else {
                                     null
                                 }
@@ -233,15 +238,12 @@ class ProfileFragment : Fragment() {
             if (updatingReminderUi) return@setOnCheckedChangeListener
             val h = DailyReminderScheduler.getHour(ctx)
             val m = DailyReminderScheduler.getMinute(ctx)
-            if (checked && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) {
-                pendingTestReminder = false
-                requestNotifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            if (checked) {
+                applyAndScheduleReminder(h, m)
             } else {
-                DailyReminderScheduler.save(ctx, checked, h, m)
-                syncReminderToAws(ctx, checked, h, m)
-                Toast.makeText(ctx, if (checked) "Đã bật nhắc học lúc ${String.format(Locale.US, "%02d:%02d", h, m)}" else "Đã tắt nhắc học", Toast.LENGTH_SHORT).show()
+                DailyReminderScheduler.save(ctx, false, h, m)
+                syncReminderToAws(ctx, false, h, m)
+                Toast.makeText(ctx, "Đã tắt nhắc học", Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -249,9 +251,7 @@ class ProfileFragment : Fragment() {
             TimePickerDialog(
                 ctx,
                 { _, selectedHour, selectedMinute ->
-                    binding.tvReminderTime.text = String.format(Locale.US, "%02d:%02d", selectedHour, selectedMinute)
-                    DailyReminderScheduler.save(ctx, binding.swDailyReminder.isChecked, selectedHour, selectedMinute)
-                    syncReminderToAws(ctx, binding.swDailyReminder.isChecked, selectedHour, selectedMinute)
+                    applyAndScheduleReminder(selectedHour, selectedMinute)
                 },
                 DailyReminderScheduler.getHour(ctx),
                 DailyReminderScheduler.getMinute(ctx),
@@ -401,6 +401,45 @@ class ProfileFragment : Fragment() {
             } finally {
                 if (_binding != null) binding.btnEditProfile.isEnabled = true
             }
+        }
+    }
+
+    private fun applyAndScheduleReminder(hour: Int, minute: Int) {
+        val ctx = context ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingTestReminder = false
+            pendingReminderTime = hour to minute
+            requestNotifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+            return
+        }
+
+        val exact = DailyReminderScheduler.save(ctx, true, hour, minute)
+        syncReminderToAws(ctx, true, hour, minute)
+        val formatted = String.format(Locale.US, "%02d:%02d", hour, minute)
+        updatingReminderUi = true
+        try {
+            _binding?.tvReminderTime?.text = formatted
+            _binding?.swDailyReminder?.isChecked = true
+        } finally {
+            updatingReminderUi = false
+        }
+        Toast.makeText(ctx, "Đã bật nhắc học lúc $formatted", Toast.LENGTH_SHORT).show()
+
+        if (!exact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            AlertDialog.Builder(ctx)
+                .setTitle("Cho phép báo thức đúng giờ")
+                .setMessage("Để thông báo nhắc học nổ đúng phút đã hẹn (kể cả khi tắt màn hình), hãy bật quyền \"Báo thức & lời nhắc\" cho EngBetter.")
+                .setPositiveButton("Mở cài đặt") { _, _ ->
+                    try {
+                        startActivity(DailyReminderScheduler.buildExactAlarmSettingsIntent(ctx))
+                    } catch (_: Exception) {
+                        Toast.makeText(ctx, "Không mở được cài đặt báo thức trên thiết bị này.", Toast.LENGTH_SHORT).show()
+                    }
+                }
+                .setNegativeButton("Để sau", null)
+                .show()
         }
     }
 

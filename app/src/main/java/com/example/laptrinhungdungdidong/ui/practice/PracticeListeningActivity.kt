@@ -81,13 +81,18 @@ class PracticeListeningActivity : com.example.laptrinhungdungdidong.ui.common.Ba
             val enriched = CloudExerciseEnricher.enrichWordsVia9Router(this@PracticeListeningActivity, pick, 5)
             if (isDestroyed || isFinishing) return@launch
 
-            val allWords = (questions.map { it.word } + enriched.map { it.word } +
-                listOf("strategy", "feedback", "deadline", "milestone", "confident", "schedule")).distinct()
+            val extraFallbackWords = listOf("strategy", "feedback", "deadline", "milestone", "confident", "schedule", "fluency", "grammar")
+            val allWords = (questions.map { it.word } + enriched.map { it.word }).distinct()
             val firstNewIdx = questions.size
             enriched.forEach { item ->
-                val distractors = allWords.filterNot { it.equals(item.word, ignoreCase = true) }.shuffled().take(3)
-                val opts = (distractors + item.word).shuffled()
-                questions.add(ListenQuestion(item.word, opts, opts.indexOf(item.word), item.example))
+                val opts = com.example.laptrinhungdungdidong.utils.PracticeQueueHelper.buildUniqueOptions(
+                    correct = item.word,
+                    candidatePool = allWords,
+                    fallbackPool = extraFallbackWords,
+                    totalCount = 4
+                )
+                val correctIdx = opts.indexOfFirst { it.equals(item.word, ignoreCase = true) }.coerceAtLeast(0)
+                questions.add(ListenQuestion(item.word, opts, correctIdx, item.example))
                 userAnswers.add("")
             }
             binding.layoutGeneratingMore.visibility = View.GONE
@@ -95,9 +100,26 @@ class PracticeListeningActivity : com.example.laptrinhungdungdidong.ui.common.Ba
             binding.btnCheck.isEnabled = true
             binding.btnNext.isEnabled = true
             if (enriched.isNotEmpty()) {
-                Toast.makeText(this@PracticeListeningActivity, "Đã tạo thêm ${enriched.size} bài nghe mới!", Toast.LENGTH_SHORT).show()
-                currentIndex = firstNewIdx
-                showQuestion()
+                val msg = if (enriched.any { it.fromCloud }) {
+                    "Đã thêm ${enriched.size} bài nghe mới (tổng ${questions.size} câu)"
+                } else {
+                    "Đã thêm ${enriched.size} bài nghe mới (chế độ ngoại tuyến, tổng ${questions.size} câu)"
+                }
+                Toast.makeText(this@PracticeListeningActivity, msg, Toast.LENGTH_SHORT).show()
+                val nextIdx = com.example.laptrinhungdungdidong.utils.PracticeQueueHelper.resolveIndexAfterAppend(
+                    currentIndex = currentIndex,
+                    previousSize = firstNewIdx,
+                    currentQuestionAnswered = answered,
+                    addedCount = enriched.size
+                )
+                if (nextIdx != currentIndex) {
+                    currentIndex = nextIdx
+                    showQuestion()
+                } else {
+                    binding.tvCounter.text = "Câu ${currentIndex + 1} / ${questions.size}"
+                    binding.progressBar.progress = ((currentIndex + 1) * 100) / questions.size
+                    binding.btnNext.text = if (currentIndex >= questions.lastIndex) "Xem kết quả" else "Câu tiếp theo"
+                }
             }
         }
     }
@@ -114,7 +136,7 @@ class PracticeListeningActivity : com.example.laptrinhungdungdidong.ui.common.Ba
         binding.tvFeedback.visibility = View.GONE
         binding.btnCheck.visibility = View.VISIBLE
         binding.btnNext.visibility = View.GONE
-        binding.btnNext.text = if (currentIndex >= questions.lastIndex) "Xem kết quả" else "Câu tiếp theo ›"
+        binding.btnNext.text = if (currentIndex >= questions.lastIndex) "Xem kết quả" else "Câu tiếp theo"
 
         val letters = listOf("A", "B", "C", "D")
         optButtons.forEachIndexed { idx, btn ->
@@ -151,10 +173,10 @@ class PracticeListeningActivity : com.example.laptrinhungdungdidong.ui.common.Ba
         val ok = selectedIndex == q.correctIndex
         if (ok) {
             score++
-            binding.tvFeedback.text = "✅ Chính xác!"
+            binding.tvFeedback.text = "Chính xác!"
             binding.tvFeedback.setTextColor(getColor(R.color.badge_green_text))
         } else {
-            binding.tvFeedback.text = "❌ Đáp án đúng là: ${q.word}"
+            binding.tvFeedback.text = "Đáp án đúng là: ${q.word}"
             binding.tvFeedback.setTextColor(getColor(R.color.badge_red_text))
         }
         LearningStore.recordWordReview(this, q.word, q.sentence, ok, 2000L)
