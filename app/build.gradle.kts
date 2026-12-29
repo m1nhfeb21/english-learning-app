@@ -105,6 +105,7 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.ktx)
     implementation(libs.lifecycle.runtime.ktx)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.androidx.work.runtime.ktx)
 
     // ML Kit Text Recognition for Camera/Document OCR
     implementation("com.google.mlkit:text-recognition:16.0.1")

@@ -486,16 +486,21 @@
 
                 <!-- Reminder Time -->
                 <LinearLayout
+                    android:id="@+id/rowDailyReminder"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
                     android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:orientation="horizontal"
+                    android:paddingVertical="4dp">
 
                     <ImageView
                         android:layout_width="24dp"
                         android:layout_height="24dp"
-                        android:src="@drawable/ic_history"
+                        android:src="@drawable/ic_bell"
                         app:tint="@color/primary" />
 
                     <LinearLayout
@@ -514,9 +519,10 @@
                             android:textStyle="bold" />
 
                         <TextView
+                            android:id="@+id/tvReminderSummary"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Giữ lửa chuỗi streak"
+                            android:text="Giữ lửa chuỗi streak · Chạm để tùy chỉnh"
                             android:textColor="@color/text_secondary"
                             android:textSize="11sp" />
                     </LinearLayout>

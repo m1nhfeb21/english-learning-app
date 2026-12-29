@@ -55,6 +55,35 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
+            <FrameLayout
+                android:id="@+id/btnHeaderReminder"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_tile_icon"
+                android:clickable="true"
+                android:contentDescription="Cài đặt nhắc học hằng ngày"
+                android:focusable="true">
+
+                <ImageView
+                    android:id="@+id/ivHeaderReminder"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_gravity="center"
+                    android:src="@drawable/ic_bell"
+                    app:tint="@color/text_secondary" />
+
+                <View
+                    android:id="@+id/viewReminderActiveDot"
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
+                    android:layout_gravity="top|end"
+                    android:layout_marginTop="6dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/bg_burgundy_button"
+                    android:visibility="gone" />
+            </FrameLayout>
+
             <LinearLayout
                 android:id="@+id/btnHeaderStreak"
                 android:layout_width="wrap_content"

@@ -13,6 +13,7 @@ import com.example.laptrinhungdungdidong.utils.AvatarHelper
 import com.example.laptrinhungdungdidong.utils.AvatarUploader
 import com.example.laptrinhungdungdidong.utils.DailyReminderScheduler
 import java.util.Locale
+import java.util.TimeZone
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -47,8 +48,12 @@ class ProfileFragment : Fragment() {
         if (granted) {
             if (pendingTestReminder) {
                 pendingTestReminder = false
-                DailyReminderScheduler.sendTestReminder(requireContext())
-                Toast.makeText(requireContext(), "Đã gửi thông báo nhắc học thử!", Toast.LENGTH_SHORT).show()
+                val posted = DailyReminderScheduler.sendTestReminder(requireContext())
+                Toast.makeText(
+                    requireContext(),
+                    if (posted) "Đã gửi thông báo nhắc học thử!" else "Thông báo đang bị tắt trong cài đặt thiết bị.",
+                    Toast.LENGTH_SHORT
+                ).show()
             } else {
                 val ctx = requireContext()
                 val (h, m) = pendingReminderTime ?: (DailyReminderScheduler.getHour(ctx) to DailyReminderScheduler.getMinute(ctx))
@@ -105,6 +110,28 @@ class ProfileFragment : Fragment() {
         if (_binding != null) {
             val enabled = com.example.laptrinhungdungdidong.utils.UiPreferences.isCatEnabled(requireContext())
             binding.swRoamingCat.isChecked = enabled
+            refreshReminderUi()
+        }
+    }
+
+    private fun refreshReminderUi() {
+        val b = _binding ?: return
+        val ctx = context ?: return
+        val enabled = DailyReminderScheduler.isEnabled(ctx)
+        val hour = DailyReminderScheduler.getHour(ctx)
+        val minute = DailyReminderScheduler.getMinute(ctx)
+        val days = DailyReminderScheduler.getDaysOfWeek(ctx)
+        updatingReminderUi = true
+        try {
+            b.tvReminderTime.text = DailyReminderScheduler.formatTime(hour, minute)
+            b.swDailyReminder.isChecked = enabled
+            b.tvReminderSummary.text = if (enabled) {
+                "${DailyReminderScheduler.formatDaysSummary(days)} · Chạm để tùy chỉnh"
+            } else {
+                "Đang tắt · Chạm để tùy chỉnh"
+            }
+        } finally {
+            updatingReminderUi = false
         }
     }
 
@@ -145,14 +172,7 @@ class ProfileFragment : Fragment() {
                                     b.tvProfileStreak.text = "$cloudStreak ngày"
                                     b.tvStreakCount.text = "$cloudStreak"
                                     if (syncedReminder != null) {
-                                        val (enabled, hour, minute) = syncedReminder
-                                        updatingReminderUi = true
-                                        try {
-                                            b.tvReminderTime.text = String.format(Locale.US, "%02d:%02d", hour, minute)
-                                            b.swDailyReminder.isChecked = enabled
-                                        } finally {
-                                            updatingReminderUi = false
-                                        }
+                                        refreshReminderUi()
                                     }
                                 }
                             }
@@ -249,10 +269,18 @@ class ProfileFragment : Fragment() {
         }
 
         val ctx = requireContext()
-        val hour = DailyReminderScheduler.getHour(ctx)
-        val minute = DailyReminderScheduler.getMinute(ctx)
-        binding.tvReminderTime.text = String.format(Locale.US, "%02d:%02d", hour, minute)
-        binding.swDailyReminder.isChecked = DailyReminderScheduler.isEnabled(ctx)
+        refreshReminderUi()
+
+        parentFragmentManager.setFragmentResultListener(
+            com.example.laptrinhungdungdidong.ui.common.ReminderSettingsBottomSheet.RESULT_KEY,
+            viewLifecycleOwner
+        ) { _, _ ->
+            refreshReminderUi()
+        }
+
+        binding.rowDailyReminder.setOnClickListener {
+            com.example.laptrinhungdungdidong.ui.common.ReminderSettingsBottomSheet.show(parentFragmentManager)
+        }
 
         binding.swDailyReminder.setOnCheckedChangeListener { _, checked ->
             if (updatingReminderUi) return@setOnCheckedChangeListener
@@ -263,6 +291,7 @@ class ProfileFragment : Fragment() {
             } else {
                 DailyReminderScheduler.save(ctx, false, h, m)
                 syncReminderToAws(ctx, false, h, m)
+                refreshReminderUi()
                 Toast.makeText(ctx, "Đã tắt nhắc học", Toast.LENGTH_SHORT).show()
             }
         }
@@ -286,8 +315,12 @@ class ProfileFragment : Fragment() {
                 pendingTestReminder = true
                 requestNotifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
             } else {
-                DailyReminderScheduler.sendTestReminder(ctx)
-                Toast.makeText(ctx, "Đã gửi thông báo nhắc học thử!", Toast.LENGTH_SHORT).show()
+                val posted = DailyReminderScheduler.sendTestReminder(ctx)
+                Toast.makeText(
+                    ctx,
+                    if (posted) "Đã gửi thông báo nhắc học thử!" else "Thông báo đang bị tắt trong cài đặt thiết bị.",
+                    Toast.LENGTH_SHORT
+                ).show()
             }
         }
 
@@ -429,6 +462,7 @@ class ProfileFragment : Fragment() {
 
         // Logout
         binding.btnLogout.setOnClickListener {
+            DailyReminderScheduler.cancel(requireContext())
             sessionManager.logout()
             Toast.makeText(requireContext(), "Đã đăng xuất tài khoản", Toast.LENGTH_SHORT).show()
             val intent = Intent(requireContext(), LoginActivity::class.java).apply {
@@ -473,14 +507,8 @@ class ProfileFragment : Fragment() {
 
         val exact = DailyReminderScheduler.save(ctx, true, hour, minute)
         syncReminderToAws(ctx, true, hour, minute)
-        val formatted = String.format(Locale.US, "%02d:%02d", hour, minute)
-        updatingReminderUi = true
-        try {
-            _binding?.tvReminderTime?.text = formatted
-            _binding?.swDailyReminder?.isChecked = true
-        } finally {
-            updatingReminderUi = false
-        }
+        val formatted = DailyReminderScheduler.formatTime(hour, minute)
+        refreshReminderUi()
         Toast.makeText(ctx, "Đã bật nhắc học lúc $formatted", Toast.LENGTH_SHORT).show()
 
         if (!exact && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -501,9 +529,10 @@ class ProfileFragment : Fragment() {
 
     private fun syncReminderToAws(ctx: android.content.Context, enabled: Boolean, hour: Int, minute: Int) {
         if (sessionManager.isDemoMode() || !com.example.laptrinhungdungdidong.data.aws.SessionStore.isSignedIn(ctx)) return
+        val tz = TimeZone.getDefault().id.ifBlank { "Asia/Ho_Chi_Minh" }
         com.example.laptrinhungdungdidong.data.aws.SessionStore.withFreshToken(ctx) { idToken ->
             com.example.laptrinhungdungdidong.data.aws.CloudApi().updateReminder(
-                idToken, enabled, hour, minute, "Asia/Ho_Chi_Minh",
+                idToken, enabled, hour, minute, tz,
                 object : com.example.laptrinhungdungdidong.data.aws.CloudApi.JsonCallback {
                     override fun onSuccess(body: org.json.JSONObject) {}
                     override fun onError(code: Int, message: String) {}

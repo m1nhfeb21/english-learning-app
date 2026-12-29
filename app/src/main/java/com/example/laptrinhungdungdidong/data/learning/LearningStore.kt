@@ -80,6 +80,7 @@ object LearningStore {
     private const val KEY_WORDS = "word_analytics"
     private const val KEY_SCANNED = "scanned_vocab_items"
     private const val KEY_TREE_WATERINGS = "tree_waterings"
+    private const val KEY_LAST_STUDIED_DAY = "last_studied_day_key"
     private const val MAX_HISTORY = 30
     private const val MAX_SCANNED = 60
 
@@ -95,7 +96,10 @@ object LearningStore {
         val list = getPracticeAttempts(context).toMutableList()
         list.add(0, PracticeAttemptRecord(type, score.coerceIn(0, total), total, System.currentTimeMillis()))
         val trimmed = list.take(MAX_HISTORY)
-        prefs(context).edit().putString(KEY_ATTEMPTS, gson.toJson(trimmed)).apply()
+        prefs(context).edit()
+            .putString(KEY_ATTEMPTS, gson.toJson(trimmed))
+            .putString(KEY_LAST_STUDIED_DAY, currentDayKey())
+            .apply()
     }
 
     fun getPracticeAttempts(context: Context): List<PracticeAttemptRecord> {
@@ -112,7 +116,10 @@ object LearningStore {
         val list = getWritingReviews(context).toMutableList()
         list.add(0, record)
         val trimmed = list.take(MAX_HISTORY)
-        prefs(context).edit().putString(KEY_WRITING, gson.toJson(trimmed)).apply()
+        prefs(context).edit()
+            .putString(KEY_WRITING, gson.toJson(trimmed))
+            .putString(KEY_LAST_STUDIED_DAY, currentDayKey())
+            .apply()
     }
 
     fun getWritingReviews(context: Context): List<WritingReviewRecord> {
@@ -145,7 +152,32 @@ object LearningStore {
             missed = (existing?.missed ?: 0) + if (remembered) 0 else 1,
             totalResponseMs = (existing?.totalResponseMs ?: 0L) + clampedMs
         )
-        prefs(context).edit().putString(KEY_WORDS, gson.toJson(map)).apply()
+        prefs(context).edit()
+            .putString(KEY_WORDS, gson.toJson(map))
+            .putString(KEY_LAST_STUDIED_DAY, currentDayKey())
+            .apply()
+    }
+
+    fun markStudiedToday(context: Context, nowMillis: Long = System.currentTimeMillis()) {
+        prefs(context).edit().putString(KEY_LAST_STUDIED_DAY, currentDayKey(nowMillis)).apply()
+    }
+
+    fun hasStudiedToday(context: Context, nowMillis: Long = System.currentTimeMillis()): Boolean {
+        val todayKey = currentDayKey(nowMillis)
+        if (prefs(context).getString(KEY_LAST_STUDIED_DAY, null) == todayKey) {
+            return true
+        }
+        val latestAttempt = getPracticeAttempts(context).firstOrNull()?.timestampMs
+        if (latestAttempt != null && currentDayKey(latestAttempt) == todayKey) {
+            return true
+        }
+        val latestWriting = getWritingReviews(context).firstOrNull()?.timestampMs
+        return latestWriting != null && currentDayKey(latestWriting) == todayKey
+    }
+
+    private fun currentDayKey(timeMillis: Long = System.currentTimeMillis()): String {
+        val cal = java.util.Calendar.getInstance().apply { timeInMillis = timeMillis }
+        return "${cal.get(java.util.Calendar.YEAR)}-${cal.get(java.util.Calendar.DAY_OF_YEAR)}"
     }
 
     private fun getWordMap(context: Context): Map<String, WordAnalyticsRecord> {
