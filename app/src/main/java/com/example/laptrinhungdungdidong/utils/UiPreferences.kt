@@ -11,6 +11,7 @@ object UiPreferences {
     private const val KEY_FONT_SIZE = "font_size"
     private const val KEY_STUDY_DIRECTION = "study_direction"
     private const val KEY_ROAMING_CAT_ENABLED = "roaming_cat_enabled"
+    private const val KEY_OFFLINE_CACHE_ENABLED = "offline_cache_enabled"
 
     const val FONT_INTER = "INTER"
     const val FONT_MANROPE = "MANROPE"
@@ -89,6 +90,13 @@ object UiPreferences {
 
     fun setCatEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit().putBoolean(KEY_ROAMING_CAT_ENABLED, enabled).apply()
+    }
+
+    fun isOfflineCacheEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_OFFLINE_CACHE_ENABLED, true)
+
+    fun setOfflineCacheEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_OFFLINE_CACHE_ENABLED, enabled).apply()
     }
 
     fun wrapContext(base: Context): Context {

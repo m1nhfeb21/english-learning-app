@@ -192,6 +192,26 @@ class ProfileFragment : Fragment() {
                     binding.tvXpStat.text = "$totalXp XP"
                 }
             }
+
+            // Refresh real saved card count and offline cache label
+            viewLifecycleOwner.lifecycleScope.launch {
+                val ctx = context ?: return@launch
+                val scannedCount = com.example.laptrinhungdungdidong.data.learning.LearningStore.getScannedWords(ctx).size
+                val cardCount = try {
+                    ApiClient.service.getAllCards().body()?.size ?: 0
+                } catch (_: Exception) {
+                    0
+                }
+                val totalSaved = cardCount + scannedCount
+                val b = _binding ?: return@launch
+                b.tvSavedDecksBadge.text = "$totalSaved thẻ ›"
+                val offlineEnabled = com.example.laptrinhungdungdidong.utils.UiPreferences.isOfflineCacheEnabled(ctx)
+                b.tvOfflineCacheSub.text = if (offlineEnabled) {
+                    "Đã lưu cục bộ $totalSaved từ vựng để ôn ngoại tuyến"
+                } else {
+                    "Đang tắt lưu đệm ngoại tuyến"
+                }
+            }
         }
     }
 
@@ -369,6 +389,42 @@ class ProfileFragment : Fragment() {
                 com.example.laptrinhungdungdidong.utils.UiPreferences.setCatEnabled(ctx, checked)
                 (activity as? com.example.laptrinhungdungdidong.MainActivity)?.refreshRoamingCat()
             }
+        }
+
+        // Saved decks shortcut -> switch to Từ vựng tab
+        binding.btnSavedDecksRow.setOnClickListener {
+            (activity as? com.example.laptrinhungdungdidong.MainActivity)
+                ?.findViewById<com.google.android.material.bottomnavigation.BottomNavigationView>(R.id.bottom_navigation)
+                ?.selectedItemId = R.id.nav_decks
+        }
+
+        // Offline cache toggle
+        binding.swOfflineCache.isChecked = com.example.laptrinhungdungdidong.utils.UiPreferences.isOfflineCacheEnabled(ctx)
+        binding.swOfflineCache.setOnCheckedChangeListener { _, checked ->
+            com.example.laptrinhungdungdidong.utils.UiPreferences.setOfflineCacheEnabled(ctx, checked)
+            val scannedCount = com.example.laptrinhungdungdidong.data.learning.LearningStore.getScannedWords(ctx).size
+            binding.tvOfflineCacheSub.text = if (checked) {
+                "Lưu từ vựng để ôn không cần mạng ($scannedCount từ quét)"
+            } else {
+                "Đang tắt lưu đệm ngoại tuyến"
+            }
+        }
+
+        // Support & Feedback screen
+        binding.btnSupport.setOnClickListener {
+            startActivity(Intent(requireContext(), SupportFeedbackActivity::class.java))
+        }
+
+        // App version & About dialog
+        binding.btnAppVersion.setOnClickListener {
+            AlertDialog.Builder(ctx)
+                .setTitle("Về EngBetter ${com.example.laptrinhungdungdidong.data.learning.SupportFeedbackStore.APP_VERSION}")
+                .setMessage("Ứng dụng học tiếng Anh tích hợp ôn tập lặp lại ngắt quãng (SRS), quét từ vựng qua Camera, luyện nghe - nói - điền từ - viết và theo dõi chuỗi ngày học.")
+                .setPositiveButton("Trợ giúp & Góp ý") { _, _ ->
+                    startActivity(Intent(requireContext(), SupportFeedbackActivity::class.java))
+                }
+                .setNegativeButton("Đóng", null)
+                .show()
         }
 
         // Logout
