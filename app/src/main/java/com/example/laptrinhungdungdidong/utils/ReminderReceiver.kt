@@ -14,7 +14,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.laptrinhungdungdidong.MainActivity
 import com.example.laptrinhungdungdidong.R
-import com.example.laptrinhungdungdidong.data.learning.LearningStore
 import com.example.laptrinhungdungdidong.data.session.SessionManager
 import java.util.Calendar
 
@@ -31,22 +30,14 @@ class ReminderReceiver : BroadcastReceiver() {
             }
 
             ACTION_SNOOZE_FIRE -> {
-                if (DailyReminderScheduler.isEnabled(appCtx)) {
-                    val (title, body) = buildReminderContent(appCtx, isTest = false)
-                    showNotification(appCtx, title, body)
-                }
+                val token = intent.getLongExtra(DailyReminderWorker.KEY_SNOOZE_TOKEN, 0L)
+                DailyReminderScheduler.deliverSnoozeReminderIfNeeded(appCtx, token)
                 return
             }
 
             else -> {
                 if (!DailyReminderScheduler.isEnabled(appCtx)) return
-
-                val shouldSkip = DailyReminderScheduler.isSkipIfStudiedToday(appCtx) &&
-                    LearningStore.hasStudiedToday(appCtx)
-                if (!shouldSkip) {
-                    val (title, body) = buildReminderContent(appCtx, isTest = false)
-                    showNotification(appCtx, title, body)
-                }
+                DailyReminderScheduler.deliverScheduledReminderIfNeeded(appCtx)
                 DailyReminderScheduler.rescheduleIfEnabled(appCtx)
             }
         }

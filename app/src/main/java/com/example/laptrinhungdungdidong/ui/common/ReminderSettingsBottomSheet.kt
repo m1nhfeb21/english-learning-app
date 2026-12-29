@@ -247,13 +247,30 @@ class ReminderSettingsBottomSheet : BottomSheetDialogFragment() {
                 Toast.makeText(requireContext(), "Không thể mở cài đặt báo thức hệ thống", Toast.LENGTH_SHORT).show()
             }
         }
+        binding.btnOpenBatterySettings.setOnClickListener {
+            val intent = DailyReminderScheduler.buildBatteryOptimizationSettingsIntent(requireContext())
+            try {
+                startActivity(intent)
+            } catch (_: Exception) {
+                Toast.makeText(requireContext(), "Không thể mở cài đặt tối ưu pin", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun updateExactAlarmHintVisibility() {
-        val show = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-            binding.swSheetReminderEnabled.isChecked &&
-            !DailyReminderScheduler.canScheduleExactAlarms(requireContext())
-        binding.layoutExactAlarmHint.visibility = if (show) View.VISIBLE else View.GONE
+        val ctx = requireContext()
+        val enabled = binding.swSheetReminderEnabled.isChecked
+        binding.layoutBackgroundStatus.visibility = if (enabled) View.VISIBLE else View.GONE
+
+        val showExact = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            enabled &&
+            !DailyReminderScheduler.canScheduleExactAlarms(ctx)
+        binding.layoutExactAlarmHint.visibility = if (showExact) View.VISIBLE else View.GONE
+
+        val showBattery = Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            enabled &&
+            !DailyReminderScheduler.isIgnoringBatteryOptimizations(ctx)
+        binding.layoutBatteryHint.visibility = if (showBattery) View.VISIBLE else View.GONE
     }
 
     private fun commitAndDismiss(ctx: Context) {

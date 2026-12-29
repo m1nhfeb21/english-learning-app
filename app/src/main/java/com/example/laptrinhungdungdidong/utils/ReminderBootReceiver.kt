@@ -15,6 +15,7 @@ class ReminderBootReceiver : BroadcastReceiver() {
         ) {
             val appCtx = context.applicationContext
             ReminderReceiver.ensureChannel(appCtx)
+            DailyReminderScheduler.deliverScheduledReminderIfNeeded(appCtx)
             DailyReminderScheduler.rescheduleIfEnabled(appCtx)
         }
     }

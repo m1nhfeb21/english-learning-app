@@ -14,6 +14,6 @@ class FlashcardApp : Application() {
         super.onCreate()
         instance = this
         ReminderReceiver.ensureChannel(this)
-        DailyReminderScheduler.rescheduleIfEnabled(this)
+        DailyReminderScheduler.ensureBackgroundWorkScheduled(this)
     }
 }

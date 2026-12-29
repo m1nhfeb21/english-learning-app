@@ -3,6 +3,7 @@ package com.example.laptrinhungdungdidong
 import com.example.laptrinhungdungdidong.utils.DailyReminderScheduler
 import com.example.laptrinhungdungdidong.utils.ReminderReceiver
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
@@ -165,5 +166,46 @@ class DailyReminderSchedulerTest {
         )
         assertTrue(titleTest.startsWith("Thử nhắc học"))
         assertEquals("Ôn 10 từ IELTS trước khi ngủ", bodyCustom)
+    }
+
+    @Test
+    fun isDueNowForCatchUp_handlesOnTimeEarlyToleranceCatchUpAndDeduplication() {
+        val scheduledDay = calAt(2026, Calendar.DECEMBER, 28, 20, 0, 0).timeInMillis // Monday
+        val todayKey = DailyReminderScheduler.dayKey(scheduledDay)
+
+        // 5 minutes before -> not due
+        val fiveMinEarly = calAt(2026, Calendar.DECEMBER, 28, 19, 55, 0).timeInMillis
+        assertFalse(
+            DailyReminderScheduler.isDueNowForCatchUp(20, 0, DailyReminderScheduler.ALL_DAYS, null, scheduledDay, fiveMinEarly)
+        )
+
+        // 15 seconds early (within 30s tolerance for WorkManager) -> due
+        val fifteenSecEarly = calAt(2026, Calendar.DECEMBER, 28, 19, 59, 45).timeInMillis
+        assertTrue(
+            DailyReminderScheduler.isDueNowForCatchUp(20, 0, DailyReminderScheduler.ALL_DAYS, null, scheduledDay, fifteenSecEarly)
+        )
+
+        // 25 minutes late (watchdog catch-up after OEM drop/boot) -> due
+        val late = calAt(2026, Calendar.DECEMBER, 28, 20, 25, 0).timeInMillis
+        assertTrue(
+            DailyReminderScheduler.isDueNowForCatchUp(20, 0, DailyReminderScheduler.ALL_DAYS, null, scheduledDay, late)
+        )
+
+        // Already notified today -> never duplicate
+        assertFalse(
+            DailyReminderScheduler.isDueNowForCatchUp(20, 0, DailyReminderScheduler.ALL_DAYS, todayKey, scheduledDay, late)
+        )
+
+        // User set 08:00 at 13:00 so nextExpectedTrigger is tomorrow 08:00 -> must NOT falsely fire today at 13:30
+        val tomorrowEightAm = calAt(2026, Calendar.DECEMBER, 29, 8, 0, 0).timeInMillis
+        val afternoon = calAt(2026, Calendar.DECEMBER, 28, 13, 30, 0).timeInMillis
+        assertFalse(
+            DailyReminderScheduler.isDueNowForCatchUp(8, 0, DailyReminderScheduler.ALL_DAYS, null, tomorrowEightAm, afternoon)
+        )
+
+        // Wrong day of week (Monday when only WEEKEND is enabled) -> not due
+        assertFalse(
+            DailyReminderScheduler.isDueNowForCatchUp(20, 0, DailyReminderScheduler.WEEKEND, null, 0L, late)
+        )
     }
 }
