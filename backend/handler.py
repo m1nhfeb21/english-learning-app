@@ -50,7 +50,9 @@ WRITING_REVIEWS_TABLE = os.environ.get("WRITING_REVIEWS_TABLE", "")
 STREAKS_TABLE = os.environ.get("STREAKS_TABLE", "")
 AVATARS_BUCKET = os.environ.get("AVATARS_BUCKET", "")
 LLM_BASE_URL = os.environ.get("LLM_BASE_URL", "https://9router.onprem.site/v1").rstrip("/")
-LLM_MODEL = os.environ.get("LLM_MODEL", "cx/gpt-5.6-sol")
+LLM_MODEL = os.environ.get("LLM_MODEL", "cx/gpt-6-luna")
+LLM_FALLBACK_MODELS_ENV = os.environ.get("LLM_FALLBACK_MODELS", "")
+DEFAULT_FALLBACK_MODELS = ("cx/gpt-6-sol", "cx/gpt-6.1-sol", "kien")
 LLM_API_KEY_PARAM = os.environ.get("LLM_API_KEY_PARAM", "/nt118-english-learning/dev/9router-api-key")
 
 VN_TZ = timezone(timedelta(hours=7))
@@ -470,8 +472,93 @@ def _extract_responses_text(data: dict[str, Any]) -> str:
     return ""
 
 
-def _call_9router_evaluate(prompt_topic: str, user_text: str) -> dict[str, Any]:
+def _candidate_llm_models(primary: str | None = None) -> list[str]:
+    candidates: list[str] = []
+    seen: set[str] = set()
+    env_fallbacks = [m.strip() for m in LLM_FALLBACK_MODELS_ENV.split(",") if m.strip()]
+    for model in [primary or LLM_MODEL, *env_fallbacks, *DEFAULT_FALLBACK_MODELS]:
+        cleaned = str(model).strip()
+        if cleaned and cleaned not in seen:
+            seen.add(cleaned)
+            candidates.append(cleaned)
+    return candidates
+
+
+def _invoke_9router_text(
+    instructions: str,
+    user_message: str,
+    max_output_tokens: int,
+    timeout: int = 20,
+) -> tuple[str, str]:
     api_key = _get_llm_api_key()
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "User-Agent": "english-learning-backend/1.0",
+    }
+    models = _candidate_llm_models()
+    last_exc: Exception | None = None
+
+    for idx, model in enumerate(models):
+        try:
+            responses_payload = {
+                "model": model,
+                "instructions": instructions,
+                "input": user_message,
+                "max_output_tokens": max_output_tokens,
+            }
+            req = urllib.request.Request(
+                f"{LLM_BASE_URL}/responses",
+                data=json.dumps(responses_payload).encode("utf-8"),
+                headers=headers,
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    raw_json = json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                if exc.code not in (404, 405):
+                    raise
+                chat_payload = {
+                    "model": model,
+                    "messages": [
+                        {"role": "system", "content": instructions},
+                        {"role": "user", "content": user_message},
+                    ],
+                    "max_tokens": max_output_tokens,
+                }
+                chat_req = urllib.request.Request(
+                    f"{LLM_BASE_URL}/chat/completions",
+                    data=json.dumps(chat_payload).encode("utf-8"),
+                    headers=headers,
+                    method="POST",
+                )
+                with urllib.request.urlopen(chat_req, timeout=timeout) as resp:
+                    raw_json = json.loads(resp.read().decode("utf-8"))
+
+            raw_text = _extract_responses_text(raw_json)
+            if not raw_text:
+                raise ValueError(f"LLM returned empty text for model={model}")
+            return raw_text, model
+        except urllib.error.HTTPError as exc:
+            last_exc = exc
+            if exc.code in (400, 404, 429, 500, 502, 503, 504) and idx < len(models) - 1:
+                logger.warning("9router model=%s failed with HTTP %s; trying fallback", model, exc.code)
+                continue
+            raise
+        except Exception as exc:
+            last_exc = exc
+            if idx < len(models) - 1:
+                logger.warning("9router model=%s failed (%s); trying fallback", model, type(exc).__name__)
+                continue
+            raise
+
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError("No LLM models configured")
+
+
+def _call_9router_evaluate(prompt_topic: str, user_text: str) -> dict[str, Any]:
     instructions = (
         "Bạn là giáo viên tiếng Anh chuyên sửa bài cho học viên Việt Nam. "
         "Hãy đánh giá lỗi ngữ pháp và lỗi chính tả của đoạn viết tiếng Anh. "
@@ -484,51 +571,15 @@ def _call_9router_evaluate(prompt_topic: str, user_text: str) -> dict[str, Any]:
         "QUY TẮC BẮT BUỘC: Mọi explanationVi và overallFeedbackVi PHẢI viết bằng tiếng Việt tự nhiên, KHÔNG viết câu giải thích bằng tiếng Anh (chỉ để từ tiếng Anh trong ngoặc kép để đối chiếu)."
     )
     user_message = f"Prompt topic: {prompt_topic or 'Free writing'}\nLearner writing:\n{user_text}"
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-        "User-Agent": "english-learning-backend/1.0",
-    }
-
-    responses_payload = {
-        "model": LLM_MODEL,
-        "instructions": instructions,
-        "input": user_message,
-        "max_output_tokens": 1200,
-    }
-    req = urllib.request.Request(
-        f"{LLM_BASE_URL}/responses",
-        data=json.dumps(responses_payload).encode("utf-8"),
-        headers=headers,
-        method="POST",
+    raw_text, used_model = _invoke_9router_text(
+        instructions=instructions,
+        user_message=user_message,
+        max_output_tokens=1200,
+        timeout=22,
     )
-    try:
-        with urllib.request.urlopen(req, timeout=22) as resp:
-            raw_json = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        if exc.code not in (404, 405):
-            raise
-        chat_payload = {
-            "model": LLM_MODEL,
-            "messages": [
-                {"role": "system", "content": instructions},
-                {"role": "user", "content": user_message},
-            ],
-            "max_tokens": 1200,
-        }
-        chat_req = urllib.request.Request(
-            f"{LLM_BASE_URL}/chat/completions",
-            data=json.dumps(chat_payload).encode("utf-8"),
-            headers=headers,
-            method="POST",
-        )
-        with urllib.request.urlopen(chat_req, timeout=22) as resp:
-            raw_json = json.loads(resp.read().decode("utf-8"))
-
-    raw_text = _extract_responses_text(raw_json)
-    if not raw_text:
-        raise ValueError("LLM returned empty text")
-    return parse_llm_evaluation_json(raw_text, fallback_text=user_text)
+    result = parse_llm_evaluation_json(raw_text, fallback_text=user_text)
+    result["modelId"] = used_model
+    return result
 
 
 def parse_flashcard_enrich_json(raw_text: str, word: str) -> dict[str, str]:
@@ -557,7 +608,6 @@ def parse_flashcard_enrich_json(raw_text: str, word: str) -> dict[str, str]:
 
 
 def _call_9router_enrich(word: str) -> dict[str, str]:
-    api_key = _get_llm_api_key()
     instructions = (
         "Bạn là từ điển Anh-Việt cho người học tiếng Anh. "
         "Hãy trả về DUY NHẤT JSON hợp lệ với đúng 3 khóa: "
@@ -565,49 +615,12 @@ def _call_9router_enrich(word: str) -> dict[str, str]:
         "\"meaning\": \"nghĩa tiếng Việt ngắn gọn, dễ hiểu\", "
         "\"example\": \"1 câu ví dụ tiếng Anh tự nhiên có dùng từ này\"}."
     )
-    headers = {
-        "Authorization": f"Bearer {api_key}",
-        "Content-Type": "application/json",
-        "User-Agent": "english-learning-backend/1.0",
-    }
-    responses_payload = {
-        "model": LLM_MODEL,
-        "instructions": instructions,
-        "input": f"Từ vựng: {word}",
-        "max_output_tokens": 500,
-    }
-    req = urllib.request.Request(
-        f"{LLM_BASE_URL}/responses",
-        data=json.dumps(responses_payload).encode("utf-8"),
-        headers=headers,
-        method="POST",
+    raw_text, _used_model = _invoke_9router_text(
+        instructions=instructions,
+        user_message=f"Từ vựng: {word}",
+        max_output_tokens=500,
+        timeout=20,
     )
-    try:
-        with urllib.request.urlopen(req, timeout=20) as resp:
-            raw_json = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        if exc.code not in (404, 405):
-            raise
-        chat_payload = {
-            "model": LLM_MODEL,
-            "messages": [
-                {"role": "system", "content": instructions},
-                {"role": "user", "content": f"Từ vựng: {word}"},
-            ],
-            "max_tokens": 500,
-        }
-        chat_req = urllib.request.Request(
-            f"{LLM_BASE_URL}/chat/completions",
-            data=json.dumps(chat_payload).encode("utf-8"),
-            headers=headers,
-            method="POST",
-        )
-        with urllib.request.urlopen(chat_req, timeout=20) as resp:
-            raw_json = json.loads(resp.read().decode("utf-8"))
-
-    raw_text = _extract_responses_text(raw_json)
-    if not raw_text:
-        raise ValueError("LLM returned empty text")
     return parse_flashcard_enrich_json(raw_text, word)
 
 
@@ -1158,7 +1171,7 @@ def _handle_evaluate_writing(sub: str, body: dict[str, Any]) -> dict[str, Any]:
         "grammarErrors": evaluation["grammarErrors"],
         "spellingErrors": evaluation["spellingErrors"],
         "overallFeedbackVi": evaluation["overallFeedbackVi"],
-        "modelId": LLM_MODEL,
+        "modelId": evaluation.get("modelId", LLM_MODEL),
         "createdAt": now,
     }
     _get_table(WRITING_REVIEWS_TABLE).put_item(Item=item)

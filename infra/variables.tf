@@ -47,9 +47,9 @@ variable "llm_base_url" {
 }
 
 variable "llm_model" {
-  description = "Default LLM model used for writing evaluation."
+  description = "Default LLM model used for writing evaluation and flashcard enrichment."
   type        = string
-  default     = "cx/gpt-5.6-sol"
+  default     = "cx/gpt-6-luna"
 }
 
 variable "llm_api_key_param" {

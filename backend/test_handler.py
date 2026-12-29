@@ -118,6 +118,59 @@ class BackendHelpersTest(unittest.TestCase):
         self.assertEqual(res["meaning"], "Sự kiên trì")
         self.assertEqual(res["example"], "Perseverance leads to success.")
 
+    def test_candidate_llm_models_deduplicates_primary_and_fallbacks(self):
+        orig_model = handler.LLM_MODEL
+        orig_env = handler.LLM_FALLBACK_MODELS_ENV
+        try:
+            handler.LLM_MODEL = "cx/gpt-6-luna"
+            handler.LLM_FALLBACK_MODELS_ENV = "cx/gpt-6-luna, cx/gpt-6-sol, custom-m"
+            models = handler._candidate_llm_models()
+            self.assertEqual(models[0], "cx/gpt-6-luna")
+            self.assertEqual(models[1], "cx/gpt-6-sol")
+            self.assertIn("custom-m", models)
+            self.assertEqual(len(models), len(set(models)))
+        finally:
+            handler.LLM_MODEL = orig_model
+            handler.LLM_FALLBACK_MODELS_ENV = orig_env
+
+    def test_invoke_9router_text_falls_back_on_503(self):
+        import io
+        import json
+        import urllib.error
+        from unittest.mock import patch
+
+        calls = []
+
+        class _FakeResp:
+            def __init__(self, body):
+                self._buf = io.BytesIO(json.dumps(body).encode("utf-8"))
+
+            def read(self):
+                return self._buf.read()
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def fake_urlopen(req, timeout=20):
+            payload = json.loads(req.data.decode("utf-8"))
+            calls.append(payload["model"])
+            if len(calls) == 1:
+                raise urllib.error.HTTPError(req.full_url, 503, "Service Unavailable", {}, None)
+            return _FakeResp({"output_text": '{"ok": true}'})
+
+        with patch.object(handler, "_get_llm_api_key", return_value="dummy-test-key"), \
+             patch.object(handler, "_candidate_llm_models", return_value=["bad-model", "good-model"]), \
+             patch("urllib.request.urlopen", side_effect=fake_urlopen):
+            text, used_model = handler._invoke_9router_text("sys", "hi", 100, timeout=10)
+
+        self.assertEqual(calls, ["bad-model", "good-model"])
+        self.assertEqual(used_model, "good-model")
+        self.assertEqual(text, '{"ok": true}')
+
+
 
 if __name__ == "__main__":
     unittest.main()
