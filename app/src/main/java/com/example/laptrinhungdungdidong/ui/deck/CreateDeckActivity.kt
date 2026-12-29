@@ -247,12 +247,10 @@ class CreateDeckActivity : com.example.laptrinhungdungdidong.ui.common.BaseTheme
 
     private fun processImageWithAi(uri: Uri, mode: ScanMode = currentScanMode) {
         lastScannedUri = uri
-        val provider = GeminiVisionScanner.getProviderName(this)
-        val statusMsg = when {
-            GeminiVisionScanner.hasApiKey(this) -> "Đang phân tích ảnh bằng $provider..."
-            mode == ScanMode.OBJECT -> "Đang nhận diện vật thể bằng AI Offline..."
-            mode == ScanMode.OCR -> "Đang quét văn bản bằng AI OCR..."
-            else -> "Đang phân tích ảnh bằng AI Offline..."
+        val statusMsg = when (mode) {
+            ScanMode.OBJECT -> "Đang nhận diện vật thể với AI..."
+            ScanMode.OCR -> "Đang quét văn bản với AI..."
+            ScanMode.AUTO -> "Đang quét & phân tích ảnh với AI..."
         }
         Toast.makeText(this, statusMsg, Toast.LENGTH_SHORT).show()
         binding.btnOpenCamera.isEnabled = false
@@ -299,9 +297,6 @@ class CreateDeckActivity : com.example.laptrinhungdungdidong.ui.common.BaseTheme
             builder.setPositiveButton("Thử $altLabel") { _, _ ->
                 currentScanMode = altMode
                 updateScanModeUi()
-        updateGeminiKeyButton()
-
-        binding.btnGeminiKey.setOnClickListener { showGeminiKeyDialog() }
                 processImageWithAi(uri, altMode)
             }
         }
@@ -346,9 +341,6 @@ class CreateDeckActivity : com.example.laptrinhungdungdidong.ui.common.BaseTheme
             builder.setNeutralButton(altLabel) { _, _ ->
                 currentScanMode = altMode
                 updateScanModeUi()
-        updateGeminiKeyButton()
-
-        binding.btnGeminiKey.setOnClickListener { showGeminiKeyDialog() }
                 processImageWithAi(uri, altMode)
             }
         }

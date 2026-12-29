@@ -20,6 +20,7 @@ Routes:
   - GET    /analytics/flashcard-summary   (JWT)
   - POST   /writing/evaluate              (JWT)
   - GET    /writing/history               (JWT)
+  - POST   /vision/scan                   (JWT)
   - GET    /streaks                       (JWT)
   - PUT    /streaks/reminder              (JWT)
 """
@@ -724,6 +725,243 @@ def _handle_enrich_flashcard(body: dict[str, Any]) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
+# Cloud AI Vision Scan via 9router multimodal models
+# ---------------------------------------------------------------------------
+
+ALLOWED_VISION_MIME_TYPES = {
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+}
+ALLOWED_VISION_MODES = {"AUTO", "OBJECT", "OCR"}
+MAX_VISION_BASE64_LEN = 3_000_000
+VISION_LEADING_BULLET_RE = re.compile(r"^\s*(?:\d+[\.\)\-:]|[•●▪\-–—\*])\s*")
+
+
+def _invoke_9router_vision(
+    instructions: str,
+    user_prompt: str,
+    image_data_url: str,
+    max_output_tokens: int = 1000,
+    timeout: int = 25,
+) -> tuple[str, str]:
+    api_key = _get_llm_api_key()
+    headers = {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "User-Agent": "english-learning-backend/1.0",
+    }
+    models = _candidate_llm_models()
+    last_exc: Exception | None = None
+
+    for idx, model in enumerate(models):
+        try:
+            responses_payload = {
+                "model": model,
+                "instructions": instructions,
+                "input": [
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "input_text", "text": user_prompt},
+                            {"type": "input_image", "image_url": image_data_url},
+                        ],
+                    }
+                ],
+                "max_output_tokens": max_output_tokens,
+            }
+            req = urllib.request.Request(
+                f"{LLM_BASE_URL}/responses",
+                data=json.dumps(responses_payload).encode("utf-8"),
+                headers=headers,
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    raw_json = json.loads(resp.read().decode("utf-8"))
+            except urllib.error.HTTPError as exc:
+                if exc.code not in (400, 404, 405):
+                    raise
+                chat_payload = {
+                    "model": model,
+                    "messages": [
+                        {"role": "system", "content": instructions},
+                        {
+                            "role": "user",
+                            "content": [
+                                {"type": "text", "text": user_prompt},
+                                {"type": "image_url", "image_url": {"url": image_data_url}},
+                            ],
+                        },
+                    ],
+                    "max_tokens": max_output_tokens,
+                }
+                chat_req = urllib.request.Request(
+                    f"{LLM_BASE_URL}/chat/completions",
+                    data=json.dumps(chat_payload).encode("utf-8"),
+                    headers=headers,
+                    method="POST",
+                )
+                with urllib.request.urlopen(chat_req, timeout=timeout) as resp:
+                    raw_json = json.loads(resp.read().decode("utf-8"))
+
+            raw_text = _extract_responses_text(raw_json)
+            if not raw_text:
+                raise ValueError(f"LLM vision returned empty text for model={model}")
+            return raw_text, model
+        except urllib.error.HTTPError as exc:
+            last_exc = exc
+            if exc.code in (400, 404, 429, 500, 502, 503, 504) and idx < len(models) - 1:
+                logger.warning("9router vision model=%s failed with HTTP %s; trying fallback", model, exc.code)
+                continue
+            raise
+        except Exception as exc:
+            last_exc = exc
+            if idx < len(models) - 1:
+                logger.warning("9router vision model=%s failed (%s); trying fallback", model, type(exc).__name__)
+                continue
+            raise
+
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError("No LLM models configured")
+
+
+def parse_vision_scan_json(raw_text: str) -> list[dict[str, str]]:
+    cleaned = str(raw_text or "").strip()
+    if not cleaned:
+        raise ValueError("Empty LLM vision response")
+
+    fence_match = re.search(r"```(?:json)?\s*([\[{].*?[\]}])\s*```", cleaned, flags=re.DOTALL)
+    candidate = fence_match.group(1).strip() if fence_match else cleaned
+    if not (candidate.startswith("{") or candidate.startswith("[")):
+        obj_start, obj_end = candidate.find("{"), candidate.rfind("}")
+        arr_start, arr_end = candidate.find("["), candidate.rfind("]")
+        if obj_start >= 0 and obj_end > obj_start and (arr_start < 0 or obj_start < arr_start):
+            candidate = candidate[obj_start : obj_end + 1]
+        elif arr_start >= 0 and arr_end > arr_start:
+            candidate = candidate[arr_start : arr_end + 1]
+
+    parsed = json.loads(candidate)
+    if isinstance(parsed, dict):
+        raw_items = parsed.get("items", [])
+    elif isinstance(parsed, list):
+        raw_items = parsed
+    else:
+        raise ValueError("Vision JSON must be an object with items or an array")
+
+    if not isinstance(raw_items, list):
+        raise ValueError("Vision JSON items must be a list")
+
+    results: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for entry in raw_items:
+        if not isinstance(entry, dict):
+            continue
+        term_raw = str(entry.get("term", entry.get("word", "")) or "")
+        term = VISION_LEADING_BULLET_RE.sub("", term_raw).strip()
+        if len(term) < 2 or len(term) > 60:
+            continue
+        key = term.lower()
+        if key in seen:
+            continue
+        seen.add(key)
+
+        definition = str(entry.get("definition", entry.get("meaning", "")) or "").strip()[:200]
+        phonetic = str(entry.get("phonetic", entry.get("ipa", "")) or "").strip()[:60]
+        word_type = str(entry.get("wordType", entry.get("type", "")) or "").strip()[:40]
+        results.append(
+            {
+                "term": term,
+                "definition": definition,
+                "phonetic": phonetic,
+                "wordType": word_type,
+            }
+        )
+        if len(results) >= 15:
+            break
+    return results
+
+
+def _handle_vision_scan(body: dict[str, Any]) -> dict[str, Any]:
+    raw_b64 = str(body.get("imageBase64", "") or "").strip()
+    if not raw_b64:
+        return _response(400, {"error": "imageBase64 is required"})
+
+    mime_type = str(body.get("mimeType", "image/jpeg") or "image/jpeg").strip().lower()
+    if raw_b64.startswith("data:"):
+        header, _, b64_part = raw_b64.partition(",")
+        raw_b64 = b64_part.strip()
+        match = re.match(r"^data:([^;]+);base64$", header.strip().lower())
+        if match:
+            mime_type = match.group(1)
+
+    if mime_type not in ALLOWED_VISION_MIME_TYPES:
+        return _response(400, {"error": "mimeType must be image/jpeg, image/png, or image/webp"})
+    if not raw_b64:
+        return _response(400, {"error": "imageBase64 is empty"})
+    if len(raw_b64) > MAX_VISION_BASE64_LEN:
+        return _response(400, {"error": "imageBase64 exceeds maximum allowed size"})
+
+    mode = str(body.get("mode", "AUTO") or "AUTO").strip().upper()
+    if mode not in ALLOWED_VISION_MODES:
+        mode = "AUTO"
+
+    instructions = (
+        "Bạn là trợ lý nhận diện hình ảnh và trích xuất từ vựng tiếng Anh cho học viên Việt Nam. "
+        "Hãy trả về DUY NHẤT JSON hợp lệ theo đúng cấu trúc: "
+        "{\"items\":[{\"term\":\"từ hoặc cụm từ tiếng Anh\",\"definition\":\"nghĩa tiếng Việt ngắn gọn, chính xác\","
+        "\"phonetic\":\"/IPA/\",\"wordType\":\"noun/verb/adj/adv/phrase\"}]}. "
+        "Không thêm markdown giải thích ngoài JSON."
+    )
+    if mode == "OBJECT":
+        user_prompt = (
+            "Nhận diện 1 đến 8 đồ vật/vật thể rõ ràng nhất xuất hiện trong ảnh. "
+            "Bỏ qua nhãn chung chung như product, object, thing, background, text. "
+            "Trả về tên tiếng Anh tự nhiên kèm nghĩa tiếng Việt, phiên âm IPA và loại từ."
+        )
+    elif mode == "OCR":
+        user_prompt = (
+            "Đọc văn bản tiếng Anh (sách, slide, màn hình, ghi chú, danh sách từ vựng) trong ảnh "
+            "và trích xuất 1 đến 15 từ vựng/cụm từ tiếng Anh hữu ích nhất để học (bỏ từ nối cơ bản như the, and, is). "
+            "Kèm nghĩa tiếng Việt ngắn gọn, phiên âm IPA và loại từ."
+        )
+    else:
+        user_prompt = (
+            "Phân tích ảnh ở chế độ tự động: nếu ảnh có văn bản/sách/tài liệu/danh sách từ tiếng Anh đọc được thì "
+            "trích xuất các từ vựng/cụm từ tiếng Anh quan trọng nhất; nếu ảnh là đồ vật/khung cảnh thì nhận diện "
+            "các vật thể chính bằng tiếng Anh; nếu có cả hai thì trả về cả hai (tối đa 12 mục). "
+            "Mỗi mục gồm term tiếng Anh, definition tiếng Việt ngắn gọn, phonetic IPA và wordType."
+        )
+
+    image_data_url = f"data:{mime_type};base64,{raw_b64}"
+    try:
+        raw_text, used_model = _invoke_9router_vision(
+            instructions=instructions,
+            user_prompt=user_prompt,
+            image_data_url=image_data_url,
+            max_output_tokens=1000,
+            timeout=25,
+        )
+        items = parse_vision_scan_json(raw_text)
+    except urllib.error.HTTPError as exc:
+        logger.exception("9router vision HTTP error code=%s", exc.code)
+        return _response(502, {"error": f"AI vision service returned HTTP {exc.code}"})
+    except Exception:
+        logger.exception("Failed to scan image with 9router vision")
+        return _response(502, {"error": "AI vision scan failed. Please try again."})
+
+    return _response(
+        200,
+        {
+            "items": items,
+            "modelId": used_model,
+            "mode": mode,
+        },
+    )
+
+
+# ---------------------------------------------------------------------------
 # Streak helper
 # ---------------------------------------------------------------------------
 
@@ -1420,6 +1658,11 @@ def lambda_handler(event: dict[str, Any], context: Any) -> dict[str, Any]:
             return _handle_evaluate_writing(sub, body)
         if route_key == "GET /writing/history":
             return _handle_writing_history(sub)
+        if route_key == "POST /vision/scan":
+            body = _parse_json_body(event)
+            if body is None:
+                return _response(400, {"error": "Invalid JSON body"})
+            return _handle_vision_scan(body)
         if route_key == "GET /streaks":
             return _handle_get_streaks(sub)
         if route_key == "PUT /streaks/reminder":

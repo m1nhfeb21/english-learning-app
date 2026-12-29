@@ -73,4 +73,38 @@ class ImageScannerHelperTest {
         assertEquals("coffee mug", filtered[2].first)
         assertTrue(filtered.none { it.first in setOf("product", "home good", "fashion good") })
     }
+
+    @Test
+    fun parseOcrLines_extractsVocabularyFromSentencesAndParagraphs() {
+        val lines = listOf(
+            OcrLineBox("The resilient student prepares carefully for every presentation!", 10, 40, 700, 70),
+            OcrLineBox("Because they collaborate effectively, they achieve great success.", 10, 80, 700, 110),
+            OcrLineBox("Will you improve your vocabulary and confidence?", 10, 120, 620, 150)
+        )
+
+        val result = ImageScannerHelper.parseOcrLines(lines)
+        val terms = result.map { it.term }.toSet()
+        assertTrue("Expected resilient in $terms", "resilient" in terms)
+        assertTrue("Expected presentation in $terms", "presentation" in terms)
+        assertTrue("Expected collaborate in $terms", "collaborate" in terms)
+        assertTrue("Expected vocabulary in $terms", "vocabulary" in terms)
+        assertTrue("Expected confidence in $terms", "confidence" in terms)
+        assertTrue("Stop words should be filtered: $terms", terms.none {
+            it in setOf("the", "for", "every", "because", "they", "will", "you", "your", "and")
+        })
+        assertTrue(result.size <= 15)
+    }
+
+    @Test
+    fun parseOcrLines_proseFallbackDeduplicatesCaseInsensitively() {
+        val lines = listOf(
+            OcrLineBox("Innovation drives modern technology, and innovation builds opportunity.", 10, 40, 750, 70)
+        )
+
+        val result = ImageScannerHelper.parseOcrLines(lines)
+        val innovationMatches = result.count { it.term.equals("innovation", ignoreCase = true) }
+        assertEquals(1, innovationMatches)
+        assertTrue(result.any { it.term == "technology" })
+        assertTrue(result.any { it.term == "opportunity" })
+    }
 }

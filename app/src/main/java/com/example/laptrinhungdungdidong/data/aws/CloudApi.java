@@ -247,6 +247,26 @@ public class CloudApi {
         return enqueueJson(request, callback);
     }
 
+    public Call scanVision(String idToken,
+                           String imageBase64,
+                           String mimeType,
+                           String mode,
+                           JsonCallback callback) {
+        try {
+            JSONObject payload = new JSONObject()
+                    .put("imageBase64", imageBase64)
+                    .put("mimeType", mimeType == null ? "image/jpeg" : mimeType)
+                    .put("mode", mode == null ? "AUTO" : mode);
+            Request request = authBuilder("vision/scan", idToken)
+                    .post(RequestBody.create(payload.toString(), JSON))
+                    .build();
+            return enqueueJson(request, callback);
+        } catch (JSONException e) {
+            callback.onError(0, "Không thể tạo yêu cầu quét ảnh AI.");
+            return null;
+        }
+    }
+
     public Call enrichFlashcard(String idToken, String word, JsonCallback callback) {
         try {
             JSONObject payload = new JSONObject().put("word", word);

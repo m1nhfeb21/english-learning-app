@@ -49,6 +49,7 @@ locals {
     "GET /analytics/flashcard-summary",
     "POST /writing/evaluate",
     "GET /writing/history",
+    "POST /vision/scan",
     "GET /streaks",
     "PUT /streaks/reminder",
   ])

@@ -206,6 +206,65 @@ class BackendHelpersTest(unittest.TestCase):
         parsed = handler.parse_llm_evaluation_json(raw, fallback_text="I read books every day.")
         self.assertLessEqual(parsed["score"], 55)
 
+    def test_parse_vision_scan_json_object_and_fences(self):
+        raw = """```json
+        {
+          "items": [
+            {"term": "1. Laptop", "definition": "máy tính xách tay", "phonetic": "/ˈlæptɒp/", "wordType": "noun"},
+            {"term": "laptop", "definition": "trùng lặp", "phonetic": "", "wordType": "noun"},
+            {"term": "Resilient", "definition": "kiên cường", "phonetic": "/rɪˈzɪliənt/", "wordType": "adj"}
+          ]
+        }
+        ```"""
+        items = handler.parse_vision_scan_json(raw)
+        self.assertEqual(len(items), 2)
+        self.assertEqual(items[0]["term"], "Laptop")
+        self.assertEqual(items[0]["definition"], "máy tính xách tay")
+        self.assertEqual(items[0]["phonetic"], "/ˈlæptɒp/")
+        self.assertEqual(items[1]["term"], "Resilient")
+
+    def test_parse_vision_scan_json_bare_array(self):
+        raw = '[{"word": "Notebook", "meaning": "sổ tay", "ipa": "/ˈnəʊtbʊk/", "type": "noun"}]'
+        items = handler.parse_vision_scan_json(raw)
+        self.assertEqual(len(items), 1)
+        self.assertEqual(items[0]["term"], "Notebook")
+        self.assertEqual(items[0]["definition"], "sổ tay")
+        self.assertEqual(items[0]["wordType"], "noun")
+
+    def test_parse_vision_scan_json_malformed_raises(self):
+        with self.assertRaises(ValueError):
+            handler.parse_vision_scan_json("not valid json at all")
+
+    def test_handle_vision_scan_validation(self):
+        res_empty = handler._handle_vision_scan({})
+        self.assertEqual(res_empty["statusCode"], 400)
+
+        res_big = handler._handle_vision_scan({"imageBase64": "a" * (handler.MAX_VISION_BASE64_LEN + 1)})
+        self.assertEqual(res_big["statusCode"], 400)
+
+        res_mime = handler._handle_vision_scan({"imageBase64": "AAAA", "mimeType": "image/gif"})
+        self.assertEqual(res_mime["statusCode"], 400)
+
+    def test_handle_vision_scan_mocked_success(self):
+        from unittest.mock import patch
+        import json as _json
+
+        mocked_reply = (
+            '{"items":[{"term":"Coffee mug","definition":"cốc cà phê","phonetic":"/ˈkɒfi mʌɡ/","wordType":"noun"}]}',
+            "cx/gpt-6-luna",
+        )
+        with patch.object(handler, "_invoke_9router_vision", return_value=mocked_reply) as mock_call:
+            res = handler._handle_vision_scan({
+                "imageBase64": "data:image/jpeg;base64,/9j/4AAQ",
+                "mode": "object",
+            })
+        self.assertEqual(res["statusCode"], 200)
+        body = _json.loads(res["body"])
+        self.assertEqual(body["modelId"], "cx/gpt-6-luna")
+        self.assertEqual(body["mode"], "OBJECT")
+        self.assertEqual(len(body["items"]), 1)
+        self.assertEqual(body["items"][0]["term"], "Coffee mug")
+        mock_call.assert_called_once()
 
 
 if __name__ == "__main__":

@@ -6,6 +6,11 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
+import android.util.Base64
+import android.util.Log
+import com.example.laptrinhungdungdidong.data.aws.CloudApi
+import com.example.laptrinhungdungdidong.data.aws.SessionStore
+import com.example.laptrinhungdungdidong.data.session.SessionManager
 import com.google.android.gms.tasks.Task
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
@@ -22,6 +27,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -56,11 +63,12 @@ data class ScanOutcome(
     val candidates: List<ScannedVocabCandidate>,
     val usedGemini: Boolean,
     val fallbackNotice: String? = null,
-    val providerLabel: String = "AI Offline"
+    val providerLabel: String = "Quét trên thiết bị"
 )
 
 object ImageScannerHelper {
 
+    private const val TAG = "ImageScannerHelper"
     private const val DETECTOR_MODEL = "efficientdet_lite2.tflite"
     private const val CLASSIFIER_MODEL = "efficientnet_lite2.tflite"
 
@@ -68,6 +76,20 @@ object ImageScannerHelper {
     private val SEPARATOR_REGEX = Regex("[:–—\\-=]")
     private val MULTI_SPACE_REGEX = Regex("\\s{2,}|\t")
     private val ENGLISH_TERM_REGEX = Regex("^[A-Za-z][A-Za-z'\\- ]{1,29}$")
+    private val PROSE_WORD_REGEX = Regex("[A-Za-z][A-Za-z'\\-]{2,23}")
+
+    private val STOP_WORDS = setOf(
+        "the", "and", "for", "with", "this", "that", "from", "have", "are", "was", "were",
+        "you", "your", "they", "their", "them", "will", "would", "could", "should", "about",
+        "into", "been", "being", "what", "when", "where", "which", "while", "there", "these",
+        "those", "some", "more", "most", "very", "much", "just", "only", "also", "than",
+        "then", "make", "like", "over", "after", "before", "between", "during", "without",
+        "because", "however", "through", "every", "other", "such", "here", "well", "even",
+        "many", "still", "under", "again", "might", "using", "does", "done", "can", "not",
+        "but", "all", "one", "two", "our", "out", "has", "had", "his", "her", "how", "its",
+        "may", "new", "now", "old", "see", "way", "who", "did", "get", "let", "put", "say",
+        "she", "too", "use", "any", "few", "own", "per", "via"
+    )
 
     private val GENERIC_LABELS = setOf(
         "product", "material", "material property", "pattern", "font", "text",
@@ -149,7 +171,46 @@ object ImageScannerHelper {
             if (results.size >= 30) break
         }
 
+        if (results.size < 2) {
+            val proseCandidates = extractVocabularyFromProse(rows.flatten())
+            if (proseCandidates.isNotEmpty()) {
+                return proseCandidates
+            }
+        }
+
         return results.take(30)
+    }
+
+    private fun extractVocabularyFromProse(lines: List<OcrLineBox>): List<ScannedVocabCandidate> {
+        val seen = mutableSetOf<String>()
+        val longerWords = mutableListOf<String>()
+        val shorterWords = mutableListOf<String>()
+
+        for (line in lines) {
+            for (match in PROSE_WORD_REGEX.findAll(line.text)) {
+                val cleaned = match.value.trim('\'', '-').lowercase(Locale.US)
+                if (cleaned.length < 3 || cleaned in STOP_WORDS || !cleaned.any { it.isLetter() }) {
+                    continue
+                }
+                if (seen.add(cleaned)) {
+                    if (cleaned.length >= 5) {
+                        longerWords.add(cleaned)
+                    } else {
+                        shorterWords.add(cleaned)
+                    }
+                }
+            }
+        }
+
+        return (longerWords + shorterWords)
+            .take(15)
+            .map { word ->
+                ScannedVocabCandidate(
+                    term = word,
+                    definition = "",
+                    source = "OCR"
+                )
+            }
     }
 
     private fun parseSingleLine(
@@ -216,18 +277,32 @@ object ImageScannerHelper {
         uri: Uri,
         mode: ScanMode
     ): ScanOutcome {
-        val hasGemini = GeminiVisionScanner.hasApiKey(context)
-        val decodeMaxDim = if (hasGemini) {
-            if (mode == ScanMode.OBJECT) 640 else 960
-        } else {
-            1280
-        }
         val bitmap = withContext(Dispatchers.IO) {
-            decodeOrientedBitmap(context, uri, decodeMaxDim)
+            decodeOrientedBitmap(context, uri, 1280)
         }
         try {
             var fallbackNotice: String? = null
+            var cloudAttemptedAndFailed = false
 
+            // Priority 1: AWS Lambda Cloud AI Vision (9router multimodal, zero client API key needed).
+            val canUseAws = !SessionManager(context).isDemoMode() && SessionStore.isSignedIn(context)
+            if (canUseAws) {
+                val cloudRes = scanViaAwsCloud(context, bitmap, mode)
+                if (cloudRes.isSuccess) {
+                    val items = cloudRes.getOrNull().orEmpty()
+                    if (items.isNotEmpty()) {
+                        val needsEnrich = items.any { it.definition.isBlank() }
+                        val finalItems = if (needsEnrich) enrichCandidates(items) else items
+                        return ScanOutcome(finalItems, usedGemini = true, providerLabel = "EngBetter AI")
+                    }
+                } else {
+                    cloudAttemptedAndFailed = true
+                    Log.w(TAG, "AWS cloud vision failed: ${cloudRes.exceptionOrNull()?.message}")
+                }
+            }
+
+            // Priority 2: Custom local Gemini / OpenRouter / 9Router config (if configured).
+            val hasGemini = GeminiVisionScanner.hasApiKey(context)
             if (hasGemini) {
                 val providerName = GeminiVisionScanner.getProviderName(context)
                 val geminiRes = GeminiVisionScanner.scanBitmap(context, bitmap, mode)
@@ -240,19 +315,20 @@ object ImageScannerHelper {
                     }
                 } else {
                     val reason = geminiRes.exceptionOrNull()?.message ?: "Lỗi kết nối"
-                    fallbackNotice = "$providerName lỗi ($reason), đã chuyển sang AI Offline"
+                    fallbackNotice = "$providerName tạm gián đoạn ($reason), đã chuyển sang quét trên thiết bị."
                 }
             }
 
+            // Priority 3: On-device ML Kit OCR + MediaPipe Object/ImageNet fallback.
             val rawCandidates = when (mode) {
-                ScanMode.OCR -> runOcr(bitmap)
+                ScanMode.OCR -> runOcrSafe(bitmap)
                 ScanMode.OBJECT -> withContext(Dispatchers.Default) {
                     runObjectScan(context, bitmap)
                 }
                 ScanMode.AUTO -> {
-                    val ocrResults = runOcr(bitmap)
+                    val ocrResults = runOcrSafe(bitmap)
                     val hasPairedDefs = ocrResults.any { it.definition.isNotBlank() }
-                    if (hasPairedDefs || ocrResults.size >= 3) {
+                    if (hasPairedDefs || ocrResults.size >= 2) {
                         ocrResults
                     } else {
                         val objectResults = withContext(Dispatchers.Default) {
@@ -263,16 +339,107 @@ object ImageScannerHelper {
                 }
             }
             if (rawCandidates.isEmpty()) {
-                return ScanOutcome(emptyList(), usedGemini = false, fallbackNotice = fallbackNotice)
+                val emptyNotice = if (cloudAttemptedAndFailed) {
+                    "Kết nối AI tạm gián đoạn và chưa tìm thấy chữ/vật thể rõ nét trong ảnh."
+                } else {
+                    fallbackNotice
+                }
+                return ScanOutcome(
+                    candidates = emptyList(),
+                    usedGemini = false,
+                    fallbackNotice = emptyNotice,
+                    providerLabel = "Quét trên thiết bị"
+                )
             }
             return ScanOutcome(
                 candidates = enrichCandidates(rawCandidates),
                 usedGemini = false,
-                fallbackNotice = fallbackNotice
+                fallbackNotice = fallbackNotice,
+                providerLabel = "Quét trên thiết bị"
             )
         } finally {
             bitmap.recycle()
         }
+    }
+
+    private suspend fun scanViaAwsCloud(
+        context: Context,
+        bitmap: Bitmap,
+        mode: ScanMode
+    ): Result<List<ScannedVocabCandidate>> {
+        val idToken = CloudExerciseEnricher.getFreshIdToken(context)
+            ?: return Result.failure(IllegalStateException("Chưa có phiên đăng nhập hợp lệ"))
+
+        val maxDim = if (mode == ScanMode.OBJECT) 768 else 1024
+        val imageBase64 = withContext(Dispatchers.Default) {
+            val scaled = scaleDownIfNeeded(bitmap, maxDim)
+            try {
+                val out = ByteArrayOutputStream()
+                scaled.compress(Bitmap.CompressFormat.JPEG, 78, out)
+                Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+            } finally {
+                if (scaled !== bitmap) scaled.recycle()
+            }
+        }
+
+        val cloudApi = CloudApi()
+        val response = withTimeoutOrNull(30_000L) {
+            suspendCancellableCoroutine<Result<JSONObject>> { cont ->
+                val call = cloudApi.scanVision(
+                    idToken,
+                    imageBase64,
+                    "image/jpeg",
+                    mode.name,
+                    object : CloudApi.JsonCallback {
+                        override fun onSuccess(body: JSONObject) {
+                            if (cont.isActive) cont.resume(Result.success(body))
+                        }
+
+                        override fun onError(code: Int, message: String) {
+                            if (cont.isActive) cont.resume(Result.failure(RuntimeException("HTTP $code: $message")))
+                        }
+                    }
+                )
+                cont.invokeOnCancellation { call?.cancel() }
+            }
+        } ?: return Result.failure(RuntimeException("Hết thời gian chờ máy chủ AI"))
+
+        return response.mapCatching { json ->
+            val itemsArr = json.optJSONArray("items") ?: return@mapCatching emptyList()
+            val out = mutableListOf<ScannedVocabCandidate>()
+            val sourceTag = if (mode == ScanMode.OBJECT) "OBJECT" else "OCR"
+            for (i in 0 until itemsArr.length()) {
+                val obj = itemsArr.optJSONObject(i) ?: continue
+                val term = obj.optString("term", "").trim()
+                if (term.length < 2) continue
+                out.add(
+                    ScannedVocabCandidate(
+                        term = term,
+                        definition = obj.optString("definition", "").trim(),
+                        phonetic = obj.optString("phonetic", "").trim(),
+                        wordType = obj.optString("wordType", "").trim(),
+                        source = sourceTag
+                    )
+                )
+            }
+            out
+        }
+    }
+
+    private fun scaleDownIfNeeded(bitmap: Bitmap, maxDim: Int): Bitmap {
+        val longest = max(bitmap.width, bitmap.height)
+        if (longest <= maxDim || longest <= 0) return bitmap
+        val ratio = maxDim.toFloat() / longest.toFloat()
+        val w = max(1, (bitmap.width * ratio).toInt())
+        val h = max(1, (bitmap.height * ratio).toInt())
+        return Bitmap.createScaledBitmap(bitmap, w, h, true)
+    }
+
+    private suspend fun runOcrSafe(bitmap: Bitmap): List<ScannedVocabCandidate> = try {
+        runOcr(bitmap)
+    } catch (t: Throwable) {
+        Log.w(TAG, "On-device OCR failed", t)
+        emptyList()
     }
 
     private suspend fun runOcr(bitmap: Bitmap): List<ScannedVocabCandidate> {
@@ -299,83 +466,96 @@ object ImageScannerHelper {
 
     private fun runObjectScan(context: Context, bitmap: Bitmap): List<ScannedVocabCandidate> {
         val collected = mutableListOf<Pair<String, Float>>()
-        val fullMpImage = BitmapImageBuilder(bitmap).build()
+        val fullMpImage = try {
+            BitmapImageBuilder(bitmap).build()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Failed to build MediaPipe image", t)
+            return emptyList()
+        }
         val detectedBoxes = mutableListOf<android.graphics.RectF>()
 
         // Step 1: EfficientDet-Lite2 Object Detector (80 COCO classes + bounding boxes)
-        val detectorOptions = ObjectDetector.ObjectDetectorOptions.builder()
-            .setBaseOptions(BaseOptions.builder().setModelAssetPath(DETECTOR_MODEL).build())
-            .setRunningMode(RunningMode.IMAGE)
-            .setScoreThreshold(0.35f)
-            .setMaxResults(8)
-            .build()
-        val detector = ObjectDetector.createFromOptions(context, detectorOptions)
         try {
-            val detectionResult = detector.detect(fullMpImage)
-            for (det in detectionResult.detections()) {
-                val box = det.boundingBox()
-                if (box.width() >= 48f && box.height() >= 48f && detectedBoxes.size < 4) {
-                    detectedBoxes.add(box)
-                }
-                for (cat in det.categories()) {
-                    val name = cat.categoryName()
-                    if (!name.isNullOrBlank() && name != "???") {
-                        collected.add(name to cat.score())
+            val detectorOptions = ObjectDetector.ObjectDetectorOptions.builder()
+                .setBaseOptions(BaseOptions.builder().setModelAssetPath(DETECTOR_MODEL).build())
+                .setRunningMode(RunningMode.IMAGE)
+                .setScoreThreshold(0.35f)
+                .setMaxResults(8)
+                .build()
+            val detector = ObjectDetector.createFromOptions(context, detectorOptions)
+            try {
+                val detectionResult = detector.detect(fullMpImage)
+                for (det in detectionResult.detections()) {
+                    val box = det.boundingBox()
+                    if (box.width() >= 48f && box.height() >= 48f && detectedBoxes.size < 4) {
+                        detectedBoxes.add(box)
+                    }
+                    for (cat in det.categories()) {
+                        val name = cat.categoryName()
+                        if (!name.isNullOrBlank() && name != "???") {
+                            collected.add(name to cat.score())
+                        }
                     }
                 }
+            } finally {
+                detector.close()
             }
-        } finally {
-            detector.close()
+        } catch (t: Throwable) {
+            Log.w(TAG, "ObjectDetector failed", t)
         }
 
         // Step 2: EfficientNet-Lite2 Image Classifier (1000 ImageNet classes on full image + crops)
-        val classifierOptions = ImageClassifier.ImageClassifierOptions.builder()
-            .setBaseOptions(BaseOptions.builder().setModelAssetPath(CLASSIFIER_MODEL).build())
-            .setRunningMode(RunningMode.IMAGE)
-            .setScoreThreshold(0.25f)
-            .setMaxResults(5)
-            .build()
-        val classifier = ImageClassifier.createFromOptions(context, classifierOptions)
         try {
-            val fullResult = classifier.classify(fullMpImage)
-            for (classification in fullResult.classificationResult().classifications()) {
-                for (cat in classification.categories()) {
-                    val name = cat.categoryName()
-                    if (!name.isNullOrBlank()) {
-                        collected.add(name to cat.score())
+            val classifierOptions = ImageClassifier.ImageClassifierOptions.builder()
+                .setBaseOptions(BaseOptions.builder().setModelAssetPath(CLASSIFIER_MODEL).build())
+                .setRunningMode(RunningMode.IMAGE)
+                .setScoreThreshold(0.25f)
+                .setMaxResults(5)
+                .build()
+            val classifier = ImageClassifier.createFromOptions(context, classifierOptions)
+            try {
+                val fullResult = classifier.classify(fullMpImage)
+                for (classification in fullResult.classificationResult().classifications()) {
+                    for (cat in classification.categories()) {
+                        val name = cat.categoryName()
+                        if (!name.isNullOrBlank()) {
+                            collected.add(name to cat.score())
+                        }
                     }
                 }
-            }
 
-            for (box in detectedBoxes) {
-                val padX = (box.width() * 0.1f).toInt()
-                val padY = (box.height() * 0.1f).toInt()
-                val left = max(0, box.left.toInt() - padX)
-                val top = max(0, box.top.toInt() - padY)
-                val right = min(bitmap.width, box.right.toInt() + padX)
-                val bottom = min(bitmap.height, box.bottom.toInt() + padY)
-                val cropW = right - left
-                val cropH = bottom - top
-                if (cropW >= 48 && cropH >= 48) {
-                    val cropBitmap = Bitmap.createBitmap(bitmap, left, top, cropW, cropH)
-                    try {
-                        val cropMp = BitmapImageBuilder(cropBitmap).build()
-                        val cropResult = classifier.classify(cropMp)
-                        for (classification in cropResult.classificationResult().classifications()) {
-                            for (cat in classification.categories()) {
-                                val name = cat.categoryName()
-                                if (!name.isNullOrBlank()) {
-                                    collected.add(name to cat.score())
+                for (box in detectedBoxes) {
+                    val padX = (box.width() * 0.1f).toInt()
+                    val padY = (box.height() * 0.1f).toInt()
+                    val left = max(0, box.left.toInt() - padX)
+                    val top = max(0, box.top.toInt() - padY)
+                    val right = min(bitmap.width, box.right.toInt() + padX)
+                    val bottom = min(bitmap.height, box.bottom.toInt() + padY)
+                    val cropW = right - left
+                    val cropH = bottom - top
+                    if (cropW >= 48 && cropH >= 48) {
+                        val cropBitmap = Bitmap.createBitmap(bitmap, left, top, cropW, cropH)
+                        try {
+                            val cropMp = BitmapImageBuilder(cropBitmap).build()
+                            val cropResult = classifier.classify(cropMp)
+                            for (classification in cropResult.classificationResult().classifications()) {
+                                for (cat in classification.categories()) {
+                                    val name = cat.categoryName()
+                                    if (!name.isNullOrBlank()) {
+                                        collected.add(name to cat.score())
+                                    }
                                 }
                             }
+                        } finally {
+                            cropBitmap.recycle()
                         }
-                    } finally {
-                        cropBitmap.recycle()
                     }
                 }
+            } finally {
+                classifier.close()
             }
-        } finally {
-            classifier.close()
+        } catch (t: Throwable) {
+            Log.w(TAG, "ImageClassifier failed", t)
         }
 
         return filterObjectLabels(collected, minConfidence = 0.25f).map { (label, conf) ->

@@ -117,7 +117,7 @@ object CloudExerciseEnricher {
         }
     }
 
-    private suspend fun getFreshIdToken(context: Context): String? =
+    internal suspend fun getFreshIdToken(context: Context): String? =
         withTimeoutOrNull(12_000L) {
             if (!SessionStore.isSignedIn(context)) return@withTimeoutOrNull null
             suspendCancellableCoroutine { cont ->
