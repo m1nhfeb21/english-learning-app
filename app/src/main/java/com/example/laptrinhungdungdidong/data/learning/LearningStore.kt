@@ -26,7 +26,7 @@ data class WritingReviewRecord(
     val grammarDetails: List<ErrorDetail>,
     val spellingDetails: List<ErrorDetail>,
     val overallFeedbackVi: String,
-    val providerLabel: String = "AI Offline",
+    val providerLabel: String = "Chế độ trên thiết bị",
     val timestampMs: Long = System.currentTimeMillis()
 )
 

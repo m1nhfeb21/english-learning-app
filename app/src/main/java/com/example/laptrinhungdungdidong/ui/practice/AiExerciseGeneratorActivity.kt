@@ -86,6 +86,10 @@ class AiExerciseGeneratorActivity : com.example.laptrinhungdungdidong.ui.common.
             insets
         }
 
+        if (savedInstanceState != null) {
+            savedInstanceState.getString(STATE_CAMERA_IMAGE_URI)?.let { cameraImageUri = Uri.parse(it) }
+        }
+
         ttsHelper = TtsHelper(this)
         runOptionButtons = listOf(binding.btnRunOpt0, binding.btnRunOpt1, binding.btnRunOpt2, binding.btnRunOpt3)
 
@@ -251,8 +255,9 @@ class AiExerciseGeneratorActivity : com.example.laptrinhungdungdidong.ui.common.
     }
 
     private fun scanWordsFromUri(uri: Uri) {
-        binding.tvScanStatus.text = "Đang quét ảnh để trích xuất từ vựng..."
+        binding.tvScanStatus.text = "Đang phân tích ảnh với AI..."
         binding.tvScanStatus.visibility = View.VISIBLE
+        binding.pbGenerating.visibility = View.VISIBLE
         binding.btnScanCamera.isEnabled = false
         binding.btnPickGallery.isEnabled = false
 
@@ -278,6 +283,7 @@ class AiExerciseGeneratorActivity : com.example.laptrinhungdungdidong.ui.common.
                 Toast.makeText(this@AiExerciseGeneratorActivity, "Lỗi quét ảnh: ${e.message}", Toast.LENGTH_SHORT).show()
             } finally {
                 binding.tvScanStatus.visibility = View.GONE
+                binding.pbGenerating.visibility = View.GONE
                 binding.btnScanCamera.isEnabled = true
                 binding.btnPickGallery.isEnabled = true
             }
@@ -535,6 +541,11 @@ class AiExerciseGeneratorActivity : com.example.laptrinhungdungdidong.ui.common.
             .show()
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        cameraImageUri?.let { outState.putString(STATE_CAMERA_IMAGE_URI, it.toString()) }
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onDestroy() {
         ttsHelper.shutdown()
         super.onDestroy()
@@ -542,5 +553,6 @@ class AiExerciseGeneratorActivity : com.example.laptrinhungdungdidong.ui.common.
 
     companion object {
         const val EXTRA_AUTO_LAUNCH_CAMERA = "extra_auto_launch_camera"
+        private const val STATE_CAMERA_IMAGE_URI = "state_camera_image_uri"
     }
 }

@@ -941,7 +941,7 @@ def _handle_vision_scan(body: dict[str, Any]) -> dict[str, Any]:
             user_prompt=user_prompt,
             image_data_url=image_data_url,
             max_output_tokens=1000,
-            timeout=25,
+            timeout=18,
         )
         items = parse_vision_scan_json(raw_text)
     except urllib.error.HTTPError as exc:

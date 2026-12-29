@@ -43,6 +43,7 @@ class CreateDeckActivity : com.example.laptrinhungdungdidong.ui.common.BaseTheme
     private var cameraImageUri: Uri? = null
     private var currentScanMode = ScanMode.AUTO
     private var lastScannedUri: Uri? = null
+    private var scanLoadingDialog: AlertDialog? = null
 
     private val takePictureLauncher = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
         if (success && cameraImageUri != null) {
@@ -71,6 +72,14 @@ class CreateDeckActivity : com.example.laptrinhungdungdidong.ui.common.BaseTheme
 
         ttsHelper = TtsHelper(this)
 
+        if (savedInstanceState != null) {
+            savedInstanceState.getString(STATE_CAMERA_IMAGE_URI)?.let { cameraImageUri = Uri.parse(it) }
+            savedInstanceState.getString(STATE_LAST_SCANNED_URI)?.let { lastScannedUri = Uri.parse(it) }
+            savedInstanceState.getString(STATE_SCAN_MODE)?.let { modeName ->
+                runCatching { ScanMode.valueOf(modeName) }.getOrNull()?.let { currentScanMode = it }
+            }
+        }
+
         // Handle Status Bar & Navigation Bar Insets
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
@@ -94,23 +103,14 @@ class CreateDeckActivity : com.example.laptrinhungdungdidong.ui.common.BaseTheme
         binding.btnScanModeAuto.setOnClickListener {
             currentScanMode = ScanMode.AUTO
             updateScanModeUi()
-        updateGeminiKeyButton()
-
-        binding.btnGeminiKey.setOnClickListener { showGeminiKeyDialog() }
         }
         binding.btnScanModeObject.setOnClickListener {
             currentScanMode = ScanMode.OBJECT
             updateScanModeUi()
-        updateGeminiKeyButton()
-
-        binding.btnGeminiKey.setOnClickListener { showGeminiKeyDialog() }
         }
         binding.btnScanModeOcr.setOnClickListener {
             currentScanMode = ScanMode.OCR
             updateScanModeUi()
-        updateGeminiKeyButton()
-
-        binding.btnGeminiKey.setOnClickListener { showGeminiKeyDialog() }
         }
         updateScanModeUi()
         updateGeminiKeyButton()
@@ -245,22 +245,59 @@ class CreateDeckActivity : com.example.laptrinhungdungdidong.ui.common.BaseTheme
             .show()
     }
 
+    private fun showScanLoadingDialog(mode: ScanMode) {
+        if (isFinishing || isDestroyed) return
+        dismissScanLoadingDialog()
+        val pad = (20 * resources.displayMetrics.density).toInt()
+        val container = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(pad, pad, pad, pad)
+        }
+        val spinner = android.widget.ProgressBar(this).apply {
+            isIndeterminate = true
+        }
+        val title = when (mode) {
+            ScanMode.OBJECT -> "Đang nhận diện vật thể bằng AI..."
+            ScanMode.OCR -> "Đang quét văn bản bằng AI..."
+            ScanMode.AUTO -> "Đang phân tích ảnh bằng AI..."
+        }
+        val tvMessage = android.widget.TextView(this).apply {
+            text = "$title\nQuá trình này mất khoảng 5–12 giây"
+            setPadding((16 * resources.displayMetrics.density).toInt(), 0, 0, 0)
+            setTextColor(ContextCompat.getColor(this@CreateDeckActivity, R.color.text_primary))
+            textSize = 14f
+        }
+        container.addView(spinner)
+        container.addView(tvMessage)
+        scanLoadingDialog = AlertDialog.Builder(this)
+            .setView(container)
+            .setCancelable(false)
+            .create()
+            .also { it.show() }
+    }
+
+    private fun dismissScanLoadingDialog() {
+        val dlg = scanLoadingDialog ?: return
+        scanLoadingDialog = null
+        try {
+            if (dlg.isShowing) dlg.dismiss()
+        } catch (_: IllegalArgumentException) {
+        }
+    }
+
     private fun processImageWithAi(uri: Uri, mode: ScanMode = currentScanMode) {
         lastScannedUri = uri
-        val statusMsg = when (mode) {
-            ScanMode.OBJECT -> "Đang nhận diện vật thể với AI..."
-            ScanMode.OCR -> "Đang quét văn bản với AI..."
-            ScanMode.AUTO -> "Đang quét & phân tích ảnh với AI..."
-        }
-        Toast.makeText(this, statusMsg, Toast.LENGTH_SHORT).show()
         binding.btnOpenCamera.isEnabled = false
         binding.btnOpenCamera.text = "Đang quét AI..."
         binding.btnSelectPhoto.isEnabled = false
+        showScanLoadingDialog(mode)
 
         lifecycleScope.launch {
             try {
                 val outcome = ImageScannerHelper.scanImageDetailed(this@CreateDeckActivity, uri, mode)
                 if (isFinishing || isDestroyed) return@launch
+                dismissScanLoadingDialog()
                 if (!outcome.fallbackNotice.isNullOrBlank()) {
                     Toast.makeText(this@CreateDeckActivity, outcome.fallbackNotice, Toast.LENGTH_LONG).show()
                 }
@@ -273,9 +310,11 @@ class CreateDeckActivity : com.example.laptrinhungdungdidong.ui.common.BaseTheme
                 throw e
             } catch (e: Exception) {
                 if (!isFinishing && !isDestroyed) {
+                    dismissScanLoadingDialog()
                     Toast.makeText(this@CreateDeckActivity, "Lỗi phân tích ảnh: ${e.message}", Toast.LENGTH_LONG).show()
                 }
             } finally {
+                dismissScanLoadingDialog()
                 if (!isFinishing && !isDestroyed) {
                     binding.btnOpenCamera.isEnabled = true
                     binding.btnOpenCamera.text = "Mở Camera ngay"
@@ -708,7 +747,15 @@ class CreateDeckActivity : com.example.laptrinhungdungdidong.ui.common.BaseTheme
         }
     }
 
+    override fun onSaveInstanceState(outState: Bundle) {
+        cameraImageUri?.let { outState.putString(STATE_CAMERA_IMAGE_URI, it.toString()) }
+        lastScannedUri?.let { outState.putString(STATE_LAST_SCANNED_URI, it.toString()) }
+        outState.putString(STATE_SCAN_MODE, currentScanMode.name)
+        super.onSaveInstanceState(outState)
+    }
+
     override fun onDestroy() {
+        dismissScanLoadingDialog()
         super.onDestroy()
         ttsHelper.shutdown()
     }
@@ -716,5 +763,8 @@ class CreateDeckActivity : com.example.laptrinhungdungdidong.ui.common.BaseTheme
     companion object {
         const val EXTRA_AUTO_LAUNCH_CAMERA = "extra_auto_launch_camera"
         const val EXTRA_AUTO_PICK_IMAGE = "extra_auto_pick_image"
+        private const val STATE_CAMERA_IMAGE_URI = "state_camera_image_uri"
+        private const val STATE_LAST_SCANNED_URI = "state_last_scanned_uri"
+        private const val STATE_SCAN_MODE = "state_scan_mode"
     }
 }

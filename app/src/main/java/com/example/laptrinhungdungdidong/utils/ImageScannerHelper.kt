@@ -370,12 +370,12 @@ object ImageScannerHelper {
         val idToken = CloudExerciseEnricher.getFreshIdToken(context)
             ?: return Result.failure(IllegalStateException("Chưa có phiên đăng nhập hợp lệ"))
 
-        val maxDim = if (mode == ScanMode.OBJECT) 768 else 1024
+        val maxDim = if (mode == ScanMode.OBJECT) 768 else 960
         val imageBase64 = withContext(Dispatchers.Default) {
             val scaled = scaleDownIfNeeded(bitmap, maxDim)
             try {
                 val out = ByteArrayOutputStream()
-                scaled.compress(Bitmap.CompressFormat.JPEG, 78, out)
+                scaled.compress(Bitmap.CompressFormat.JPEG, 75, out)
                 Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
             } finally {
                 if (scaled !== bitmap) scaled.recycle()
@@ -383,7 +383,7 @@ object ImageScannerHelper {
         }
 
         val cloudApi = CloudApi()
-        val response = withTimeoutOrNull(30_000L) {
+        val response = withTimeoutOrNull(35_000L) {
             suspendCancellableCoroutine<Result<JSONObject>> { cont ->
                 val call = cloudApi.scanVision(
                     idToken,

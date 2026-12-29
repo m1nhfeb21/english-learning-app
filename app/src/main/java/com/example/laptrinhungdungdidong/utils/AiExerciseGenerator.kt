@@ -117,7 +117,7 @@ object AiExerciseGenerator {
         val cleanWords = words.filter { it.term.isNotBlank() }.distinctBy { it.term.lowercase() }
         val targetCount = count.coerceIn(1, 12)
         if (cleanWords.isEmpty()) {
-            return GeneratedExerciseSet(difficulty, emptyList(), "AI Offline")
+            return GeneratedExerciseSet(difficulty, emptyList(), "Chế độ trên thiết bị")
         }
 
         val allDefs = cleanWords.map { it.definition }.filter { it.isNotBlank() }.distinct()
@@ -195,7 +195,7 @@ object AiExerciseGenerator {
                 )
             }
         }
-        return GeneratedExerciseSet(difficulty, generated, "AI Offline")
+        return GeneratedExerciseSet(difficulty, generated, "Chế độ trên thiết bị")
     }
 
     private fun buildDictationSentence(term: String, difficulty: ExerciseDifficulty): String =
