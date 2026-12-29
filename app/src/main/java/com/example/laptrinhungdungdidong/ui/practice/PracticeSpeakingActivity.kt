@@ -5,8 +5,11 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ForegroundColorSpan
@@ -122,13 +125,16 @@ class PracticeSpeakingActivity : BaseThemedActivity() {
 
     private lateinit var binding: ActivityPracticeSpeakingBinding
     private lateinit var ttsHelper: TtsHelper
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var isListening = false
+    private var lastPartialSpoken = ""
     private var currentIndex = 0
     private var score = 0
 
     private val micPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) launchSpeechRecognizer()
+        if (granted) startInlineSpeechRecognition()
         else Toast.makeText(this, "Cần quyền micro để luyện nói.", Toast.LENGTH_SHORT).show()
     }
 
@@ -161,8 +167,10 @@ class PracticeSpeakingActivity : BaseThemedActivity() {
             prompts.getOrNull(currentIndex)?.let { ttsHelper.speak(it.first, slow = true) }
         }
         binding.btnStartMic.setOnClickListener {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                launchSpeechRecognizer()
+            if (isListening) {
+                stopInlineListening()
+            } else if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                startInlineSpeechRecognition()
             } else {
                 micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
             }
@@ -209,6 +217,7 @@ class PracticeSpeakingActivity : BaseThemedActivity() {
     }
 
     private fun selectScenario(index: Int) {
+        cancelInlineListening()
         activeScenarioIndex = index.coerceIn(0, scenarios.lastIndex)
         val scenario = scenarios[activeScenarioIndex]
         prompts.clear()
@@ -282,6 +291,7 @@ class PracticeSpeakingActivity : BaseThemedActivity() {
     }
 
     private fun showPrompt() {
+        cancelInlineListening()
         val (en, vi) = prompts[currentIndex]
         val pct = ((currentIndex + 1) * 100) / prompts.size
         binding.tvCounter.text = "${currentIndex + 1} / ${prompts.size}"
@@ -294,25 +304,218 @@ class PracticeSpeakingActivity : BaseThemedActivity() {
         binding.btnNext.text = if (currentIndex >= prompts.lastIndex) "Xem kết quả" else "Câu tiếp theo"
     }
 
-    private fun launchSpeechRecognizer() {
+    private fun startInlineSpeechRecognition() {
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            launchExternalSpeechRecognizer()
+            return
+        }
+
+        cancelInlineListening()
+        lastPartialSpoken = ""
+
+        try {
+            val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+            speechRecognizer = recognizer
+            recognizer.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) {
+                    if (isDestroyed || isFinishing) return
+                    isListening = true
+                    lastPartialSpoken = ""
+                    val density = resources.displayMetrics.density
+                    binding.btnStartMic.text = "Đang nghe... Nhấn để dừng"
+                    binding.btnStartMic.background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#DC2626"))
+                        cornerRadius = 12f * density
+                    }
+                    binding.btnStartMic.setTextColor(Color.WHITE)
+                    binding.tvStatus.text = "Đang nghe... Hãy nhìn câu mẫu phía trên và đọc rõ ràng."
+                    binding.tvStatus.setTextColor(getColor(R.color.primary))
+                }
+
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {
+                    if (isDestroyed || isFinishing) return
+                    binding.tvStatus.text = "Đang xử lý giọng đọc..."
+                }
+
+                override fun onError(error: Int) {
+                    if (isDestroyed || isFinishing) return
+                    val partial = lastPartialSpoken.trim()
+                    resetListeningUi()
+                    if (partial.isNotBlank() &&
+                        (error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT || error == SpeechRecognizer.ERROR_NO_MATCH)
+                    ) {
+                        handleSpoken(partial)
+                        return
+                    }
+                    binding.tvStatus.text = when (error) {
+                        SpeechRecognizer.ERROR_NO_MATCH,
+                        SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
+                            "Chưa nghe rõ giọng đọc. Hãy nhấn nút bên dưới và đọc lại nhé."
+                        SpeechRecognizer.ERROR_NETWORK,
+                        SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
+                            "Lỗi mạng khi nhận diện giọng nói. Hãy thử lại hoặc dùng Nhập câu thủ công."
+                        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
+                            "Cần cấp quyền micro để luyện nói."
+                        else ->
+                            "Không thể ghi âm lúc này. Bạn có thể thử lại hoặc dùng Nhập câu thủ công."
+                    }
+                }
+
+                override fun onResults(results: Bundle?) {
+                    if (isDestroyed || isFinishing) return
+                    val best = results
+                        ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull { it.isNotBlank() }
+                        ?: lastPartialSpoken
+                    resetListeningUi()
+                    if (best.isNotBlank()) {
+                        handleSpoken(best)
+                    } else {
+                        binding.tvStatus.text = "Chưa nghe rõ giọng đọc. Hãy thử đọc lại nhé."
+                    }
+                }
+
+                override fun onPartialResults(partialResults: Bundle?) {
+                    if (isDestroyed || isFinishing) return
+                    val partial = partialResults
+                        ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                        ?.firstOrNull { it.isNotBlank() }
+                        ?: return
+                    lastPartialSpoken = partial
+                    binding.tvStatus.text = "Đang nghe: \"$partial\""
+                }
+
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+                putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+            }
+            recognizer.startListening(intent)
+        } catch (_: Exception) {
+            cancelInlineListening()
+            launchExternalSpeechRecognizer()
+        }
+    }
+
+    private fun stopInlineListening() {
+        isListening = false
+        binding.tvStatus.text = "Đang xử lý giọng đọc..."
+        try {
+            speechRecognizer?.stopListening()
+        } catch (_: Exception) {
+            resetListeningUi()
+        }
+    }
+
+    private fun cancelInlineListening() {
+        try {
+            speechRecognizer?.cancel()
+            speechRecognizer?.destroy()
+        } catch (_: Exception) {
+        }
+        speechRecognizer = null
+        resetListeningUi()
+    }
+
+    private fun resetListeningUi() {
+        isListening = false
+        if (_isUiReady()) {
+            binding.btnStartMic.text = "Bắt đầu ghi âm"
+            binding.btnStartMic.setBackgroundResource(R.drawable.bg_burgundy_button)
+            binding.btnStartMic.setTextColor(Color.WHITE)
+            binding.tvStatus.setTextColor(getColor(R.color.text_secondary))
+        }
+    }
+
+    private fun _isUiReady(): Boolean = ::binding.isInitialized && !isDestroyed
+
+    private fun launchExternalSpeechRecognizer() {
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.ENGLISH.toString())
-            putExtra(RecognizerIntent.EXTRA_PROMPT, "Đọc câu: ${prompts[currentIndex].first}")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Đọc câu:\n${prompts[currentIndex].first}")
         }
         try {
             speechLauncher.launch(intent)
         } catch (_: Exception) {
-            Toast.makeText(this, "Thiết bị không hỗ trợ nhận diện giọng nói — bạn có thể nhập thủ công.", Toast.LENGTH_LONG).show()
+            Toast.makeText(
+                this,
+                "Thiết bị chưa bật nhận diện giọng nói — bạn có thể nhìn câu mẫu và nhập thủ công.",
+                Toast.LENGTH_LONG
+            ).show()
             showManualInputDialog()
         }
     }
 
     private fun showManualInputDialog() {
-        val et = EditText(this).apply { hint = "Nhập lại câu bạn vừa đọc..." }
+        cancelInlineListening()
+        val (targetSentence, targetMeaning) = prompts[currentIndex]
+        val density = resources.displayMetrics.density
+        val padH = (20 * density).toInt()
+        val padV = (12 * density).toInt()
+        val cardPad = (12 * density).toInt()
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(padH, padV, padH, 0)
+        }
+
+        val referenceCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(cardPad, cardPad, cardPad, cardPad)
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#F4F2EC"))
+                cornerRadius = 10f * density
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = (12 * density).toInt()
+            }
+        }
+
+        val tvLabel = TextView(this).apply {
+            text = "CÂU MẪU CẦN ĐỌC"
+            textSize = 10.5f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(getColor(R.color.primary))
+        }
+        val tvTarget = TextView(this).apply {
+            text = targetSentence
+            textSize = 15.5f
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setTextColor(getColor(R.color.text_primary))
+            setPadding(0, (4 * density).toInt(), 0, (4 * density).toInt())
+        }
+        val tvTargetMeaning = TextView(this).apply {
+            text = targetMeaning
+            textSize = 12.5f
+            setTextColor(getColor(R.color.text_secondary))
+        }
+
+        referenceCard.addView(tvLabel)
+        referenceCard.addView(tvTarget)
+        referenceCard.addView(tvTargetMeaning)
+
+        val et = EditText(this).apply {
+            hint = "Nhập lại câu bạn vừa đọc..."
+        }
+
+        container.addView(referenceCard)
+        container.addView(et)
+
         AlertDialog.Builder(this)
             .setTitle("Kiểm tra câu thủ công")
-            .setView(et)
+            .setView(container)
             .setPositiveButton("Kiểm tra") { _, _ ->
                 val text = et.text.toString().trim()
                 if (text.isNotEmpty()) handleSpoken(text)
@@ -362,7 +565,13 @@ class PracticeSpeakingActivity : BaseThemedActivity() {
         }
     }
 
+    override fun onPause() {
+        cancelInlineListening()
+        super.onPause()
+    }
+
     override fun onDestroy() {
+        cancelInlineListening()
         ttsHelper.shutdown()
         super.onDestroy()
     }
